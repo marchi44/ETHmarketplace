@@ -1,0 +1,33 @@
+Progress: resolved 0, reused 1, downloaded 0, added 0
+Progress: resolved 0, reused 31, downloaded 30, added 0
+Progress: resolved 0, reused 31, downloaded 49, added 0
+Progress: resolved 0, reused 31, downloaded 55, added 0
+Progress: resolved 0, reused 32, downloaded 77, added 0
+Progress: resolved 0, reused 34, downloaded 95, added 0
+Progress: resolved 0, reused 34, downloaded 121, added 0
+Progress: resolved 1, reused 34, downloaded 136, added 0
+Progress: resolved 136, reused 34, downloaded 136, added 135
+Progress: resolved 137, reused 35, downloaded 136, added 137, done
+Packages: +137 (79% downloaded)
+↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓+++++++++++++++++
+
+devDependencies:
++ @nomicfoundation/hardhat-ethers 4.2.0
++ @nomicfoundation/hardhat-ignition 3.1.8
++ @nomicfoundation/hardhat-toolbox-mocha-ethers 4.0.0
++ @types/chai 5.2.3
++ @types/chai-as-promised 8.0.1
++ @types/mocha 10.0.10
++ @types/node 22.8.5
++ chai 6.2.2
++ ethers 6.14.0
++ forge-std 1.17.0
++ mocha 12.0.0
++ typescript 6.0.3
+
+✓ Lockfile passes supply-chain policies
+✓ 1 dependency was built: esbuild@0.28.2
+✗ 2 packages are deprecated: glob@7.1.7 and inflight@1.0.6 (see "pnpm audit deprecations")
+· 8 dependencies have newer versions: @nomicfoundation/hardhat-ethers, @nomicfoundation/hardhat-ignition, @types/chai-as-promised and 5 more (see "pnpm outdated")
+
+Done in 16.1s using pnpm v12.25.1

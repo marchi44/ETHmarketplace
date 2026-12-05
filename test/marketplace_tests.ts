@@ -17,7 +17,7 @@ describe("Marketplace", function () {
     const pristatymas2 = ethers.parseEther("0.005");
     await marketplace.connect(pardavejas).paskelbtiPreke("Pele", kaina2, pristatymas2, 10);
 
-    return { marketplace, pardavejas, pirkejas, kurjeris, svetimas, kaina1, pristatymas1, kaina2, ethers };
+    return { marketplace, pardavejas, pirkejas, kurjeris, svetimas, kaina1, pristatymas1, kaina2, ethers, networkHelpers };
   }
 
   it("Sekminga eiga: krepselio pirkimas, likucio mazinimas ir lesu padalinimas", async function () {
@@ -59,5 +59,31 @@ describe("Marketplace", function () {
     await expect(
       marketplace.connect(svetimas).pazymetiPristatyta(1)
     ).to.be.revertedWith("Tik paskirtas kurjeris gali pazymeti");
+  });
+
+  it("Uzbaigia uzsakyma ir padalina lesas, jei pirkejas per 3 dienas nepatvirtina gavimo", async function () {
+    const { marketplace, pardavejas, pirkejas, kurjeris, kaina1, pristatymas1, networkHelpers } = await deployFixture();
+
+    await marketplace.connect(pirkejas).sukurtiUzsakyma(
+      [{ prekesId: 1, kiekis: 1 }],
+      { value: kaina1 + pristatymas1 }
+    );
+    await marketplace.connect(pardavejas).patvirtintiUzsakyma(1, kurjeris.address);
+    await marketplace.connect(kurjeris).pazymetiPristatyta(1);
+
+    // Prieš terminą užbaigti neleidžia
+    await expect(
+      marketplace.connect(pardavejas).uzbaigtiDelTermino(1)
+    ).to.be.revertedWith("Gavimo patvirtinimo laikas dar nepasibaige");
+
+    // Pasukame laiką 3 dienas + 1 sekundę į priekį
+    await networkHelpers.time.increase(3 * 24 * 60 * 60 + 1);
+
+    await expect(marketplace.connect(kurjeris).uzbaigtiDelTermino(1))
+      .to.emit(marketplace, "UzsakymasIvykdytas")
+      .withArgs(1);
+
+    expect(await marketplace.likuciaiAtsiemimui(pardavejas.address)).to.equal(kaina1);
+    expect(await marketplace.likuciaiAtsiemimui(kurjeris.address)).to.equal(pristatymas1);
   });
 });

@@ -19,7 +19,7 @@ contract Marketplace {
         uint256 likutis;
         bool arAktyvus;
     }
-    
+
     struct prekiuKiekis {
         uint256 prekesId;
         uint256 kiekis;
@@ -36,10 +36,12 @@ contract Marketplace {
         uint256 pristatymoKainaWei;
         uint256 patvirtinimoDeadline;
         uint256 pristatymoDeadline;
+        uint256 gavimoDeadline;
     }
 
     uint256 public constant PATVIRTINIMO_LAIKAS = 1 days;
     uint256 public constant PRISTATYMO_LAIKAS = 7 days;
+    uint256 public constant GAVIMO_LAIKAS = 3 days;
 
     uint256 public kitaPrekesId = 1;
     uint256 public kitoUzsakymoId = 1;
@@ -68,7 +70,10 @@ contract Marketplace {
         address indexed kurjeris,
         uint256 pristatymoDeadline
     );
-    event UzsakymasPristatytas(uint256 indexed uzsakymoId);
+    event UzsakymasPristatytas(
+        uint256 indexed uzsakymoId,
+        uint256 gavimoDeadline
+    );
     event UzsakymasIvykdytas(uint256 indexed uzsakymoId);
     event UzsakymasAtsauktas(uint256 indexed uzsakymoId);
     event LesosAtsiimtos(address indexed gavejas, uint256 sumaWei);
@@ -194,7 +199,9 @@ contract Marketplace {
         require(u.statusas == Statusas.Patvirtinta, "Uzsakymas dar nepatvirtintas");
 
         u.statusas = Statusas.Pristatyta;
-        emit UzsakymasPristatytas(_uzsakymoId);
+        u.gavimoDeadline = block.timestamp + GAVIMO_LAIKAS;
+
+        emit UzsakymasPristatytas(_uzsakymoId, u.gavimoDeadline);
     }
 
     function patvirtintiGavima(uint256 _uzsakymoId) external {
@@ -202,6 +209,23 @@ contract Marketplace {
         require(u.id != 0, "Uzsakymas neegzistuoja");
         require(msg.sender == u.pirkejas, "Tik pirkejas gali patvirtinti gavima");
         require(u.statusas == Statusas.Pristatyta, "Preke dar nepristatyta");
+
+        u.statusas = Statusas.Ivykdyta;
+        likuciaiAtsiemimui[u.pardavejas] += u.sumaWei;
+        likuciaiAtsiemimui[u.kurjeris] += u.pristatymoKainaWei;
+
+        emit UzsakymasIvykdytas(_uzsakymoId);
+    }
+
+    function uzbaigtiDelTermino(uint256 _uzsakymoId) external {
+        Uzsakymas storage u = uzsakymai[_uzsakymoId];
+        require(u.id != 0, "Uzsakymas neegzistuoja");
+        require(
+            msg.sender == u.pardavejas || msg.sender == u.kurjeris,
+            "Tik pardavejas arba kurjeris gali uzbaigti"
+        );
+        require(u.statusas == Statusas.Pristatyta, "Preke dar nepristatyta");
+        require(block.timestamp > u.gavimoDeadline, "Gavimo patvirtinimo laikas dar nepasibaige");
 
         u.statusas = Statusas.Ivykdyta;
         likuciaiAtsiemimui[u.pardavejas] += u.sumaWei;
@@ -268,5 +292,3 @@ contract Marketplace {
         return uzsakymai[_uzsakymoId].prekes;
     }
 }
-
-

@@ -209,7 +209,64 @@ contract Marketplace {
 
         emit UzsakymasIvykdytas(_uzsakymoId);
     }
-    
+
+    function atsauktiUzsakyma(uint256 _uzsakymoId) external {
+        Uzsakymas storage u = uzsakymai[_uzsakymoId];
+        require(u.id != 0, "Uzsakymas neegzistuoja");
+        require(msg.sender == u.pirkejas, "Tik pirkejas gali atsaukti");
+        require(u.statusas == Statusas.Sumoketa, "Patvirtinto uzsakymo atsaukti negalima");
+
+        u.statusas = Statusas.Atsaukta;
+        for (uint256 i = 0; i < u.prekes.length; i++) {
+            prekes[u.prekes[i].prekesId].likutis += u.prekes[i].kiekis;
+        }
+        likuciaiAtsiemimui[u.pirkejas] += u.sumaWei + u.pristatymoKainaWei;
+
+        emit UzsakymasAtsauktas(_uzsakymoId);
+    }
+
+    function susigrazintiDelTermino(uint256 _uzsakymoId) external {
+        Uzsakymas storage u = uzsakymai[_uzsakymoId];
+        require(u.id != 0, "Uzsakymas neegzistuoja");
+        require(msg.sender == u.pirkejas, "Tik pirkejas gali susigrazinti lesas");
+
+        bool praleistasPatvirtinimas = (
+            u.statusas == Statusas.Sumoketa &&
+            block.timestamp > u.patvirtinimoDeadline
+        );
+        bool praleistasPristatymas = (
+            u.statusas == Statusas.Patvirtinta &&
+            block.timestamp > u.pristatymoDeadline
+        );
+        require(praleistasPatvirtinimas || praleistasPristatymas, "Terminas dar nepasibaige");
+
+        u.statusas = Statusas.Atsaukta;
+        for (uint256 i = 0; i < u.prekes.length; i++) {
+            prekes[u.prekes[i].prekesId].likutis += u.prekes[i].kiekis;
+        }
+        likuciaiAtsiemimui[u.pirkejas] += u.sumaWei + u.pristatymoKainaWei;
+
+        emit UzsakymasAtsauktas(_uzsakymoId);
+    }
+
+    function atsiimtiLesas() external {
+        uint256 suma = likuciaiAtsiemimui[msg.sender];
+        require(suma > 0, "Nera lesu atsiemimui");
+
+        // Nunuliname balansa pries pervedima (Checks-Effects-Interactions)
+        likuciaiAtsiemimui[msg.sender] = 0;
+
+        (bool pavyko, ) = payable(msg.sender).call{value: suma}("");
+        require(pavyko, "ETH pervedimas nepavyko");
+
+        emit LesosAtsiimtos(msg.sender, suma);
+    }
+
+    function gautiUzsakymoPrekes(
+        uint256 _uzsakymoId
+    ) external view returns (prekiuKiekis[] memory) {
+        return uzsakymai[_uzsakymoId].prekes;
+    }
 }
 
 

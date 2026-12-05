@@ -166,6 +166,50 @@ contract Marketplace {
         emit UzsakymasSukurtas(uzsakymoId, msg.sender, pardavejas, msg.value);
         return uzsakymoId;
     }
+
+    function patvirtintiUzsakyma(uint256 _uzsakymoId, address _kurjeris) external {
+        Uzsakymas storage u = uzsakymai[_uzsakymoId];
+        require(u.id != 0, "Uzsakymas neegzistuoja");
+        require(msg.sender == u.pardavejas, "Tik pardavejas gali patvirtinti");
+        require(u.statusas == Statusas.Sumoketa, "Netinkama uzsakymo busena");
+        require(block.timestamp <= u.patvirtinimoDeadline, "Patvirtinimo laikas baigesi");
+        require(
+            _kurjeris != address(0) &&
+            _kurjeris != u.pirkejas &&
+            _kurjeris != u.pardavejas,
+            "Netinkamas kurjerio adresas"
+        );
+
+        u.kurjeris = _kurjeris;
+        u.pristatymoDeadline = block.timestamp + PRISTATYMO_LAIKAS;
+        u.statusas = Statusas.Patvirtinta;
+
+        emit UzsakymasPatvirtintas(_uzsakymoId, _kurjeris, u.pristatymoDeadline);
+    }
+
+    function pazymetiPristatyta(uint256 _uzsakymoId) external {
+        Uzsakymas storage u = uzsakymai[_uzsakymoId];
+        require(u.id != 0, "Uzsakymas neegzistuoja");
+        require(msg.sender == u.kurjeris, "Tik paskirtas kurjeris gali pazymeti");
+        require(u.statusas == Statusas.Patvirtinta, "Uzsakymas dar nepatvirtintas");
+
+        u.statusas = Statusas.Pristatyta;
+        emit UzsakymasPristatytas(_uzsakymoId);
+    }
+
+    function patvirtintiGavima(uint256 _uzsakymoId) external {
+        Uzsakymas storage u = uzsakymai[_uzsakymoId];
+        require(u.id != 0, "Uzsakymas neegzistuoja");
+        require(msg.sender == u.pirkejas, "Tik pirkejas gali patvirtinti gavima");
+        require(u.statusas == Statusas.Pristatyta, "Preke dar nepristatyta");
+
+        u.statusas = Statusas.Ivykdyta;
+        likuciaiAtsiemimui[u.pardavejas] += u.sumaWei;
+        likuciaiAtsiemimui[u.kurjeris] += u.pristatymoKainaWei;
+
+        emit UzsakymasIvykdytas(_uzsakymoId);
+    }
+    
 }
 
 

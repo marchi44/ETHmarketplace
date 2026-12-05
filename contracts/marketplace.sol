@@ -115,6 +115,57 @@ contract Marketplace {
         preke.arAktyvus = false;
         emit PrekeDeaktyvuota(_prekesId);
     }
+
+    function sukurtiUzsakyma(
+        prekiuKiekis[] calldata _prekes
+    ) external payable returns (uint256) {
+        require(_prekes.length > 0, "Krepselis tuscias");
+
+        Preke storage pirmaPreke = prekes[_prekes[0].prekesId];
+        require(pirmaPreke.id != 0, "Preke neegzistuoja");
+
+        address pardavejas = pirmaPreke.pardavejas;
+        require(msg.sender != pardavejas, "Pardavejas negali pirkti is saves");
+
+        uint256 prekiuSuma = 0;
+        uint256 pristatymas = 0;
+
+        for (uint256 i = 0; i < _prekes.length; i++) {
+            require(_prekes[i].kiekis > 0, "Kiekis turi buti didesnis uz 0");
+            Preke storage p = prekes[_prekes[i].prekesId];
+
+            require(p.id != 0 && p.arAktyvus, "Preke neprieinama");
+            require(p.pardavejas == pardavejas, "Visos prekes turi buti to paties pardavejo");
+            require(p.likutis >= _prekes[i].kiekis, "Nepakanka prekes likucio");
+
+            p.likutis -= _prekes[i].kiekis;
+            prekiuSuma += p.kainaWei * _prekes[i].kiekis;
+
+            if (p.pristatymoKainaWei > pristatymas) {
+                pristatymas = p.pristatymoKainaWei;
+            }
+        }
+
+        require(msg.value == prekiuSuma + pristatymas, "Neteisinga sumoketa suma wei");
+
+        uint256 uzsakymoId = kitoUzsakymoId++;
+        Uzsakymas storage u = uzsakymai[uzsakymoId];
+        u.id = uzsakymoId;
+        u.pirkejas = msg.sender;
+        u.pardavejas = pardavejas;
+        u.statusas = Statusas.Sumoketa;
+        u.sumaWei = prekiuSuma;
+        u.pristatymoKainaWei = pristatymas;
+        u.patvirtinimoDeadline = block.timestamp + PATVIRTINIMO_LAIKAS;
+
+        // Kopijuojame krepselio elementus i storage masyva
+        for (uint256 i = 0; i < _prekes.length; i++) {
+            u.prekes.push(_prekes[i]);
+        }
+
+        emit UzsakymasSukurtas(uzsakymoId, msg.sender, pardavejas, msg.value);
+        return uzsakymoId;
+    }
 }
 
 

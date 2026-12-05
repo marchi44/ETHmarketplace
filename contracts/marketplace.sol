@@ -105,6 +105,16 @@ contract Marketplace {
         );
         return prekesId;
     }
+
+    function deaktyvuotiPreke(uint256 _prekesId) external {
+        Preke storage preke = prekes[_prekesId];
+        require(preke.id != 0, "Preke neegzistuoja");
+        require(msg.sender == preke.pardavejas, "Tik pardavejas gali deaktyvuoti");
+        require(preke.arAktyvus, "Preke jau neaktyvi");
+
+        preke.arAktyvus = false;
+        emit PrekeDeaktyvuota(_prekesId);
+    }
 }
 
 

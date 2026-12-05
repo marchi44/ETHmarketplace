@@ -39,7 +39,7 @@ contract Marketplace {
     }
 
     uint256 public constant PATVIRTINIMO_LAIKAS = 1 days;
-    uint256 public constant PRISTATYMO_LAIKAS = 3 days;
+    uint256 public constant PRISTATYMO_LAIKAS = 7 days;
 
     uint256 public kitaPrekesId = 1;
     uint256 public kitoUzsakymoId = 1;

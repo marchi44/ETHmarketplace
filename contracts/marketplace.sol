@@ -72,6 +72,39 @@ contract Marketplace {
     event UzsakymasIvykdytas(uint256 indexed uzsakymoId);
     event UzsakymasAtsauktas(uint256 indexed uzsakymoId);
     event LesosAtsiimtos(address indexed gavejas, uint256 sumaWei);
+
+    function paskelbtiPreke(
+        string calldata _pavadinimas,
+        uint256 _kainaWei,
+        uint256 _pristatymoKainaWei,
+        uint256 _likutis
+    ) external returns (uint256) {
+        require(bytes(_pavadinimas).length > 0, "Pavadinimas negali buti tuscias");
+        require(_kainaWei > 0, "Kaina turi buti didesne uz 0");
+        require(_pristatymoKainaWei > 0, "Pristatymo kaina turi buti didesne uz 0");
+        require(_likutis > 0, "Likutis turi buti didesnis uz 0");
+
+        uint256 prekesId = kitaPrekesId++;
+        prekes[prekesId] = Preke({
+            id: prekesId,
+            pardavejas: msg.sender,
+            pavadinimas: _pavadinimas,
+            kainaWei: _kainaWei,
+            pristatymoKainaWei: _pristatymoKainaWei,
+            likutis: _likutis,
+            arAktyvus: true
+        });
+
+        emit PrekePaskelbta(
+            prekesId,
+            msg.sender,
+            _pavadinimas,
+            _kainaWei,
+            _pristatymoKainaWei,
+            _likutis
+        );
+        return prekesId;
+    }
 }
 
 

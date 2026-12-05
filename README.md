@@ -39,30 +39,28 @@ Kiekvienas užsakymas pereina per griežtai apibrėžtas būsenas (`enum Statusa
 
 ```mermaid
 sequenceDiagram
+    autonumber
     actor Pardavejas as Pardavėjas
     actor Pirkejas as Pirkėjas
-    participant SC as Marketplace (Sutartis)
+    participant SC as Marketplace
     actor Kurjeris as Kurjeris
 
-    Pardavejas->>SC: paskelbtiPreke(pavadinimas, kaina, pristatymas, likutis)
-    Pirkejas->>SC: sukurtiUzsakyma(prekiuKiekis[]) + msg.value (wei)
-    Note over SC: Būsena: Sumoketa (likutis sumažintas)
+    Pardavejas->>SC: paskelbtiPreke()
+    Pirkejas->>SC: sukurtiUzsakyma() + ETH
+    Note over SC: Būsena: Sumoketa
 
-    alt Atšaukimas arba praleistas terminas (1 para / 7 paros)
-        Pirkejas->>SC: atsauktiUzsakyma(id) / susigrazintiDelTermino(id)
-        Note over SC: Būsena: Atsaukta (lėšos ir likutis grąžinti)
+    alt Atšaukimas arba praleistas terminas (1 d. / 7 d.)
+        Pirkejas->>SC: atsauktiUzsakyma() / susigrazintiDelTermino()
+        Note over SC: Būsena: Atsaukta
         Pirkejas->>SC: atsiimtiLesas()
-    else Sėkmingas pristatymas
-        Pardavejas->>SC: patvirtintiUzsakyma(id, kurjeris)
+    else Sėkminga eiga
+        Pardavejas->>SC: patvirtintiUzsakyma()
         Note over SC: Būsena: Patvirtinta
-        Kurjeris->>SC: pazymetiPristatyta(id)
-        Note over SC: Būsena: Pristatyta (3 parų terminas)
-        alt Pirkėjas patvirtina laiku
-            Pirkejas->>SC: patvirtintiGavima(id)
-        else Praėjo 3 paros be patvirtinimo
-            Pardavejas->>SC: uzbaigtiDelTermino(id) (arba Kurjeris)
-        end
-        Note over SC: Būsena: Ivykdyta (lėšos padalintos)
+        Kurjeris->>SC: pazymetiPristatyta()
+        Note over SC: Būsena: Pristatyta
+        Pirkejas-->>SC: patvirtintiGavima()
+        Pardavejas-->>SC: uzbaigtiDelTermino() (po 3 d.)
+        Note over SC: Būsena: Ivykdyta
         Pardavejas->>SC: atsiimtiLesas()
         Kurjeris->>SC: atsiimtiLesas()
     end

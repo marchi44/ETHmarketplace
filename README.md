@@ -1,7 +1,7 @@
 # Išmanioji sutartis v0.1
 ## 1. Sprendžiama problema ir modelio išplėtimai
 
-Išmanioji sutartis `Marketplace` sprendžia pasitikėjimo problemą elektroninėje prekyboje tarp nepažįstamų asmenų (pirkėjo ir pardavėjo), veikdama kaip sąlyginio lėšų deponavimo (*escrow*) tarpininkas. Pirkėjo sumokėti `wei` laikomi sutarties balanse ir išmokami pardavėjui bei kurjeriui tik tada, kai įvykdomos visos užsakymo ir pristatymo sąlygos.
+Išmanioji sutartis `Marketplace` sprendžia pasitikėjimo problemą elektroninėje prekyboje tarp nepažįstamų asmenų (pirkėjo ir pardavėjo). Pirkėjo sumokėti `wei` laikomi sutarties balanse ir išmokami pardavėjui bei kurjeriui tik tada, kai įvykdomos visos užsakymo ir pristatymo sąlygos.
 
 ### Kuo šis modelis išplėstas palyginti su baziniu scenarijumi:
 1. **Kelių prekių krepšelis ir keli užsakymai:** pirkėjas viename užsakyme gali įsigyti kelias skirtingas to paties pardavėjo prekes, nurodydamas kiekvienos prekės ID ir norimą kiekį (`prekiuKiekis[]`), taip pat kurti kelis nepriklausomus užsakymus.
@@ -10,7 +10,7 @@ Išmanioji sutartis `Marketplace` sprendžia pasitikėjimo problemą elektronin�
 4. **Trijų lygių terminų kontrolė (`block.timestamp`):**
    - jei pardavėjas nepatvirtina užsakymo per **1 parą** (`PATVIRTINIMO_LAIKAS = 1 days`) arba kurjeris nepristato siuntos per **7 paras** (`PRISTATYMO_LAIKAS = 7 days`), pirkėjas gali atšaukti užsakymą ir susigrąžinti visą sumokėtą sumą (`susigrazintiDelTermino`);
    - jei kurjeriui pažymėjus pristatymą pirkėjas per **3 paras** (`GAVIMO_LAIKAS = 3 days`) nepatvirtina gavimo, pardavėjas arba kurjeris gali užbaigti užsakymą ir atlaisvinti lėšas (`uzbaigtiDelTermino`).
-5. **Saugus lėšų išmokėjimas (*Pull-payment*):** visi dalyviai sukauptas lėšas atsiima atskira `atsiimtiLesas()` funkcija pagal *Checks-Effects-Interactions* principą.
+5. **Saugus lėšų išmokėjimas (*Pull-payment*):** visi dalyviai sukauptas lėšas atsiima atskira `atsiimtiLesas()` funkcija.
 
 ## 2. Dalyviai ir jų teisės
 

@@ -38,6 +38,7 @@ Kiekvienas užsakymas pereina per griežtai apibrėžtas būsenas (`enum Statusa
 ## 4. Sekų diagrama
 
 ```mermaid
+%%{init: {'sequence': {'mirrorActors': false}}}%%
 sequenceDiagram
     autonumber
     actor Pardavejas as Pardavėjas
@@ -49,21 +50,22 @@ sequenceDiagram
     Pirkejas->>SC: sukurtiUzsakyma() + ETH
     Note over SC: Būsena: Sumoketa
 
-    alt Atšaukimas arba praleistas terminas (1 d. / 7 d.)
-        Pirkejas->>SC: atsauktiUzsakyma() / susigrazintiDelTermino()
-        Note over SC: Būsena: Atsaukta
-        Pirkejas->>SC: atsiimtiLesas()
-    else Sėkminga eiga
-        Pardavejas->>SC: patvirtintiUzsakyma()
-        Note over SC: Būsena: Patvirtinta
-        Kurjeris->>SC: pazymetiPristatyta()
-        Note over SC: Būsena: Pristatyta
-        Pirkejas-->>SC: patvirtintiGavima()
-        Pardavejas-->>SC: uzbaigtiDelTermino() (po 3 d.)
-        Note over SC: Būsena: Ivykdyta
-        Pardavejas->>SC: atsiimtiLesas()
-        Kurjeris->>SC: atsiimtiLesas()
-    end
+    Pardavejas->>SC: patvirtintiUzsakyma()
+    Note over SC: Būsena: Patvirtinta
+
+    Kurjeris->>SC: pazymetiPristatyta()
+    Note over SC: Būsena: Pristatyta
+
+    Pirkejas->>SC: patvirtintiGavima()
+    Note over SC: Būsena: Ivykdyta
+
+    Pardavejas->>SC: atsiimtiLesas()
+    Kurjeris->>SC: atsiimtiLesas()
+
+    Note over Pardavejas,Kurjeris: Alternatyvūs scenarijai (atšaukimas ir terminai)
+    Pirkejas-->>SC: atsauktiUzsakyma() / susigrazintiDelTermino()
+    Pirkejas-->>SC: atsiimtiLesas()
+    Pardavejas-->>SC: uzbaigtiDelTermino() (po 3 d.)
 ```
 
 ### Diagramos veiksmų eigos paaiškinimas:

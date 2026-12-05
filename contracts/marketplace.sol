@@ -37,4 +37,41 @@ contract Marketplace {
         uint256 patvirtinimoDeadline;
         uint256 pristatymoDeadline;
     }
+
+    uint256 public constant PATVIRTINIMO_LAIKAS = 1 days;
+    uint256 public constant PRISTATYMO_LAIKAS = 3 days;
+
+    uint256 public kitaPrekesId = 1;
+    uint256 public kitoUzsakymoId = 1;
+
+    mapping(uint256 => Preke) public prekes;
+    mapping(uint256 => Uzsakymas) public uzsakymai;
+    mapping(address => uint256) public likuciaiAtsiemimui;
+
+    event PrekePaskelbta(
+        uint256 indexed prekesId,
+        address indexed pardavejas,
+        string pavadinimas,
+        uint256 kainaWei,
+        uint256 pristatymoKainaWei,
+        uint256 likutis
+    );
+    event PrekeDeaktyvuota(uint256 indexed prekesId);
+    event UzsakymasSukurtas(
+        uint256 indexed uzsakymoId,
+        address indexed pirkejas,
+        address indexed pardavejas,
+        uint256 bendraSumaWei
+    );
+    event UzsakymasPatvirtintas(
+        uint256 indexed uzsakymoId,
+        address indexed kurjeris,
+        uint256 pristatymoDeadline
+    );
+    event UzsakymasPristatytas(uint256 indexed uzsakymoId);
+    event UzsakymasIvykdytas(uint256 indexed uzsakymoId);
+    event UzsakymasAtsauktas(uint256 indexed uzsakymoId);
+    event LesosAtsiimtos(address indexed gavejas, uint256 sumaWei);
 }
+
+

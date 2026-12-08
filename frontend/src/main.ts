@@ -1,60 +1,96 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import typescriptLogo from './assets/typescript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.ts'
+import { ethers } from "ethers";
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${typescriptLogo}" class="framework" alt="TypeScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.ts</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+// 1. Pasakome TypeScript, kad naršyklėje egzistuoja window.ethereum
+declare global {
+  interface Window {
+    ethereum?: any;
+  }
+}
 
-<div class="ticks"></div>
+const HARDHAT_CHAIN_ID = 31337n;
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://www.typescriptlang.org" target="_blank">
-          <img class="button-icon" src="${typescriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+// Kintamieji prisijungimui saugoti
+let provider: ethers.BrowserProvider | null = null;
+let signer: ethers.Signer | null = null;
+let currentAccount: string | null = null;
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+function showDashboard(show: boolean) {
+  const loginView = document.getElementById("login-view");
+  const dashboardView = document.getElementById("dashboard-view");
 
-setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
+  if (loginView && dashboardView) {
+    loginView.style.display = show ? "none" : "block";
+    dashboardView.style.display = show ? "block" : "none";
+  }
+}
+
+// 2. Funkcija, kuri apdoroja prisijungusį vartotoją ir tikrina tinklą
+async function handleAccountConnected(account: string) {
+  currentAccount = account;
+  provider = new ethers.BrowserProvider(window.ethereum);
+  signer = await provider.getSigner();
+
+  // Patikriname tinklo Chain ID
+  const network = await provider.getNetwork();
+  if (network.chainId !== HARDHAT_CHAIN_ID) {
+    alert(`Netinkamas tinklas! Pasirinkite Hardhat Localhost (Chain ID: ${HARDHAT_CHAIN_ID})`);
+    showDashboard(false);
+    return;
+  }
+
+  console.log("Sėkmingai prisijungta:", currentAccount);
+  // Čia vėliau įrašysi HTML atnaujinimą ir sutarties duomenų nuskaitymą
+  const addressEl = document.getElementById("user-address");
+  const networkEl = document.getElementById("network-id");
+  if (addressEl) addressEl.textContent = currentAccount;
+  if (networkEl) networkEl.textContent = network.chainId.toString();
+
+  // 2. Perjungiame vaizdą į funkcijų langą
+  showDashboard(true);
+}
+
+// 3. Prisijungimas paspaudus mygtuką
+async function connectWallet() {
+  if (!window.ethereum) {
+    alert("Prašome įsidiegti MetaMask!");
+    return;
+  }
+  try {
+    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    await handleAccountConnected(accounts[0]);
+  } catch (err: any) {
+    console.error("Prisijungimas atšauktas arba įvyko klaida:", err);
+  }
+}
+
+// 4. Automatinis patikrinimas užsikrovus puslapiui
+async function checkIfAlreadyConnected() {
+  if (!window.ethereum) return;
+  const accounts = await window.ethereum.request({ method: "eth_accounts" });
+  if (accounts.length > 0) {
+    await handleAccountConnected(accounts[0]);
+  }
+}
+
+// 5. Reagavimas į paskyros ar tinklo pakeitimą MetaMask piniginėje
+if (window.ethereum) {
+  window.ethereum.on("accountsChanged", (accounts: string[]) => {
+    if (accounts.length > 0) {
+      handleAccountConnected(accounts[0]);
+    } else {
+      currentAccount = null;
+      showDashboard(false);
+      console.log("Atsijungta nuo MetaMask");
+    }
+  });
+
+  window.ethereum.on("chainChanged", () => {
+    window.location.reload();
+  });
+}
+
+// 6. Pririšame funkciją prie mygtuko (įsitikink, kad index.html yra <button id="btn-connect">)
+document.getElementById("btn-connect")?.addEventListener("click", connectWallet);
+
+// Paleidžiame tikrinimą užsikrovus puslapiui
+checkIfAlreadyConnected();

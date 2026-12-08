@@ -2,12 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <title>ETH Marketplace</title>
   </head>
   <body>
-    <div id="app"></div>
+    <!-- Pataisyta iš loginView į login-view -->
+    <div id="login-view">
+      <button id="btn-connect">Connect MetaMask Wallet</button>
+    </div>
+
+    <!-- Pataisyta iš appView į dashboard-view -->
+    <div id="dashboard-view" style="display: none;">
+      <h1>Welcome to the ETH Marketplace</h1>
+      <!-- Pataisyta iš walletAddress į user-address ir pridėtas network-id -->
+      <p>Your connected wallet address: <span id="user-address"></span></p>
+      <p>Network Chain ID: <span id="network-id"></span></p>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

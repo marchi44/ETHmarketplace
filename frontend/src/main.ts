@@ -369,12 +369,20 @@ async function loadSellerOrdersToConfirm() {
 
       foundOrders = true;
 
+      const orderItems = await contract.gautiUzsakymoPrekes(id);
+      const itemsSummary: string[] = [];
+      for (const itemEntry of orderItems) {
+        const prekeInfo = await contract.prekes(itemEntry.prekesId);
+        itemsSummary.push(`${prekeInfo.pavadinimas} (x${itemEntry.kiekis})`);
+      }
+
       const clone = confirmOrderTemplate.content.cloneNode(true) as DocumentFragment;
 
       const titleEl = clone.querySelector(".order-title") as HTMLElement;
       const statusEl = clone.querySelector(".order-status") as HTMLElement;
       const totalEl = clone.querySelector(".order-total") as HTMLElement;
       const deliveryEl = clone.querySelector(".order-delivery") as HTMLElement;
+      const itemsEl = clone.querySelector(".order-items") as HTMLElement;
       const buyerEl = clone.querySelector(".order-buyer") as HTMLElement;
       const actionBoxEl = clone.querySelector(".confirm-action-box") as HTMLElement;
       const courierInputEl = clone.querySelector(".courier-input") as HTMLInputElement;
@@ -383,10 +391,12 @@ async function loadSellerOrdersToConfirm() {
       const totalPaidWei = order.sumaWei + order.pristatymoKainaWei;
 
       titleEl.textContent = `Order #${order.id}`;
+      itemsEl.textContent = `Items: ${itemsSummary.join(", ")}`;
       statusEl.textContent = STATUS_NAMES[statusIndex] || `Unknown (${statusIndex})`;
       totalEl.textContent = `${ethers.formatEther(totalPaidWei)} ETH`;
       deliveryEl.textContent = `${ethers.formatEther(order.pristatymoKainaWei)} ETH`;
       buyerEl.textContent = `Buyer: ${order.pirkejas}`;
+      
 
       // Patvirtinti ir paskirti kurjerį galima tik tada, kai statusas yra 0 (Sumoketa)
       if (statusIndex === 0) {

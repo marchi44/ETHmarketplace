@@ -429,5 +429,133 @@ async function loadSellerOrdersToConfirm() {
   }
 }
 
+const myOrdersBtn = document.getElementById("btn-my-orders");
+const myOrdersDialog = document.getElementById("my-orders-dialog") as HTMLDialogElement | null;
+const closeMyOrdersBtn = document.getElementById("btn-close-my-orders");
+const myOrdersList = document.getElementById("my-orders-list");
+const myOrdersStatus = document.getElementById("my-orders-status");
+const myOrderTemplate = document.getElementById("my-order-template") as HTMLTemplateElement | null;
+
+myOrdersBtn?.addEventListener("click", async () => {
+  if (!myOrdersDialog) return;
+  myOrdersDialog.showModal();
+  await loadMyOrders();
+});
+
+closeMyOrdersBtn?.addEventListener("click", () => {
+  myOrdersDialog?.close();
+});
+
+async function loadMyOrders() {
+  if (!provider || !currentAccount || !myOrdersList || !myOrdersStatus || !myOrderTemplate) return;
+
+  myOrdersList.replaceChildren();
+  myOrdersStatus.textContent = "Loading your orders...";
+
+  try {
+    const contract = new ethers.Contract(CONTRACT_ADDRESS, contractArtifact.abi, provider);
+    const nextOrderId: bigint = await contract.kitoUzsakymoId();
+    const latestBlock = await provider.getBlock("latest");
+    const currentTimestamp = BigInt(latestBlock?.timestamp ?? Math.floor(Date.now() / 1000));
+
+    let foundOrders = false;
+
+    for (let id = 1n; id < nextOrderId; id++) {
+      const order = await contract.uzsakymai(id);
+
+      // Filtruojame tik prisijungusio pirkėjo užsakymus
+      if (order.pirkejas.toLowerCase() !== currentAccount.toLowerCase()) {
+        continue;
+      }
+
+      foundOrders = true;
+      const statusIndex = Number(order.statusas);
+      const totalPaidWei = order.sumaWei + order.pristatymoKainaWei;
+
+      // Nuskaitome užsakytas prekes iš sutarties
+      const orderItems = await contract.gautiUzsakymoPrekes(id);
+      const itemsSummary: string[] = [];
+      for (const itemEntry of orderItems) {
+        const prekeInfo = await contract.prekes(itemEntry.prekesId);
+        itemsSummary.push(`${prekeInfo.pavadinimas} (x${itemEntry.kiekis})`);
+      }
+
+      const clone = myOrderTemplate.content.cloneNode(true) as DocumentFragment;
+
+      const titleEl = clone.querySelector(".order-title") as HTMLElement;
+      const statusEl = clone.querySelector(".order-status") as HTMLElement;
+      const totalEl = clone.querySelector(".order-total") as HTMLElement;
+      const deliveryEl = clone.querySelector(".order-delivery") as HTMLElement;
+      const sellerEl = clone.querySelector(".order-seller") as HTMLElement;
+      const courierEl = clone.querySelector(".order-courier") as HTMLElement;
+      const itemsEl = clone.querySelector(".order-items") as HTMLElement;
+
+      const confirmReceiptBtn = clone.querySelector(".btn-confirm-receipt") as HTMLButtonElement;
+      const cancelOrderBtn = clone.querySelector(".btn-cancel-order") as HTMLButtonElement;
+      const refundDeadlineBtn = clone.querySelector(".btn-refund-deadline") as HTMLButtonElement;
+
+      titleEl.textContent = `Order #${order.id}`;
+      statusEl.textContent = STATUS_NAMES[statusIndex] || `Unknown (${statusIndex})`;
+      totalEl.textContent = `${ethers.formatEther(totalPaidWei)} ETH`;
+      deliveryEl.textContent = `${ethers.formatEther(order.pristatymoKainaWei)} ETH`;
+      sellerEl.textContent = `Seller: ${order.pardavejas}`;
+      courierEl.textContent =
+        order.kurjeris === ethers.ZeroAddress
+          ? "Courier: Not assigned yet"
+          : `Courier: ${order.kurjeris}`;
+      itemsEl.textContent = `Items: ${itemsSummary.join(", ")}`;
+
+      // Pagal nutylėjimą visi mygtukai yra išjungti (pilki)
+      confirmReceiptBtn.disabled = true;
+      cancelOrderBtn.disabled = true;
+      refundDeadlineBtn.disabled = true;
+
+      // 1) Statusas == Sumoketa (0): galima atšaukti užsakymą, o jei praėjo patvirtinimo terminas – susigrąžinti lėšas
+      if (statusIndex === 0) {
+        cancelOrderBtn.disabled = false;
+        cancelOrderBtn.addEventListener("click", async () => {
+          myOrdersDialog?.close();
+          await executeTransaction((c) => c.atsauktiUzsakyma(order.id));
+        });
+
+        if (currentTimestamp > order.patvirtinimoDeadline) {
+          refundDeadlineBtn.disabled = false;
+          refundDeadlineBtn.addEventListener("click", async () => {
+            myOrdersDialog?.close();
+            await executeTransaction((c) => c.susigrazintiDelTermino(order.id));
+          });
+        }
+      }
+
+      // 2) Statusas == Patvirtinta (1): jei praėjo pristatymo terminas – galima susigrąžinti lėšas
+      if (statusIndex === 1 && currentTimestamp > order.pristatymoDeadline) {
+        refundDeadlineBtn.disabled = false;
+        refundDeadlineBtn.addEventListener("click", async () => {
+          myOrdersDialog?.close();
+          await executeTransaction((c) => c.susigrazintiDelTermino(order.id));
+        });
+      }
+
+      // 3) Statusas == Pristatyta (2): pirkėjas gali patvirtinti prekės gavimą
+      if (statusIndex === 2) {
+        confirmReceiptBtn.disabled = false;
+        confirmReceiptBtn.addEventListener("click", async () => {
+          myOrdersDialog?.close();
+          await executeTransaction((c) => c.patvirtintiGavima(order.id));
+        });
+      }
+
+      myOrdersList.appendChild(clone);
+    }
+
+    myOrdersStatus.textContent = foundOrders
+      ? ""
+      : "You haven't placed any orders yet.";
+  } catch (err) {
+    console.error("Failed to load buyer orders:", err);
+    myOrdersStatus.textContent = "Error loading your orders from contract.";
+  }
+}
+
 // Paleidžiame tikrinimą užsikrovus puslapiui
 checkIfAlreadyConnected();

@@ -59,6 +59,7 @@ async function handleAccountConnected(account: string) {
   if (addressEl) addressEl.textContent = currentAccount;
   if (networkEl) networkEl.textContent = network.chainId.toString();
 
+  await updateWithdrawableBalance();
   // 2. Perjungiame vaizdą į funkcijų langą
   showDashboard(true);
 }
@@ -151,6 +152,8 @@ async function executeTransaction(
     // 4. Sėkmės žinutė ir duomenų atnaujinimas
     if (statusEl) statusEl.textContent = "Transaction successful!";
 
+    await updateWithdrawableBalance();
+    
     // Čia vėliau iškviesime funkciją, kuri atnaujina prekių ir užsakymų sąrašą ekrane:
     // await loadContractData();
   } catch (err: any) {
@@ -169,6 +172,25 @@ async function executeTransaction(
     console.error("Transaction error:", err);
   }
 }
+
+//balanso withdrawal
+const withdrawBalanceEl = document.getElementById("withdrawable-balance");
+const withdrawBtn = document.getElementById("btn-withdraw") as HTMLButtonElement | null;
+
+async function updateWithdrawableBalance() {
+  if (!provider || !currentAccount || !withdrawBalanceEl || !withdrawBtn) return;
+
+  const contract = new ethers.Contract(CONTRACT_ADDRESS, contractArtifact.abi, provider);
+  const balanceWei: bigint = await contract.likuciaiAtsiemimui(currentAccount);
+
+  withdrawBalanceEl.textContent = `${ethers.formatEther(balanceWei)} ETH`;
+  withdrawBtn.disabled = balanceWei === 0n;
+}
+
+withdrawBtn?.addEventListener("click", async () => {
+  await executeTransaction((c) => c.atsiimtiLesas());
+  await updateWithdrawableBalance();
+});
 
 // naujos prekes sukurtimas
 const listingModal = document.getElementById(
@@ -641,6 +663,94 @@ async function loadMyListings() {
   } catch (err) {
     console.error("Failed to load seller listings:", err);
     myListingsStatus.textContent = "Error loading your listings from contract.";
+  }
+}
+
+const myDeliveriesBtn = document.getElementById("btn-my-deliveries");
+const myDeliveriesDialog = document.getElementById("my-deliveries-dialog") as HTMLDialogElement | null;
+const closeMyDeliveriesBtn = document.getElementById("btn-close-my-deliveries");
+const myDeliveriesList = document.getElementById("my-deliveries-list");
+const myDeliveriesStatus = document.getElementById("my-deliveries-status");
+const myDeliveryTemplate = document.getElementById("my-delivery-template") as HTMLTemplateElement | null;
+
+myDeliveriesBtn?.addEventListener("click", async () => {
+  if (!myDeliveriesDialog) return;
+  myDeliveriesDialog.showModal();
+  await loadMyDeliveries();
+});
+
+closeMyDeliveriesBtn?.addEventListener("click", () => {
+  myDeliveriesDialog?.close();
+});
+
+async function loadMyDeliveries() {
+  if (!provider || !currentAccount || !myDeliveriesList || !myDeliveriesStatus || !myDeliveryTemplate) return;
+
+  myDeliveriesList.replaceChildren();
+  myDeliveriesStatus.textContent = "Loading your assigned deliveries...";
+
+  try {
+    const contract = new ethers.Contract(CONTRACT_ADDRESS, contractArtifact.abi, provider);
+    const nextOrderId: bigint = await contract.kitoUzsakymoId();
+
+    let foundDeliveries = false;
+
+    for (let id = 1n; id < nextOrderId; id++) {
+      const order = await contract.uzsakymai(id);
+
+      // Filtruojame tik tuos užsakymus, kuriuose prisijungęs vartotojas yra priskirtas kurjeris
+      if (order.kurjeris.toLowerCase() !== currentAccount.toLowerCase()) {
+        continue;
+      }
+
+      foundDeliveries = true;
+      const statusIndex = Number(order.statusas);
+
+      // Nuskaitome užsakytas prekes
+      const orderItems = await contract.gautiUzsakymoPrekes(id);
+      const itemsSummary: string[] = [];
+      for (const itemEntry of orderItems) {
+        const prekeInfo = await contract.prekes(itemEntry.prekesId);
+        itemsSummary.push(`${prekeInfo.pavadinimas} (x${itemEntry.kiekis})`);
+      }
+
+      const clone = myDeliveryTemplate.content.cloneNode(true) as DocumentFragment;
+
+      const titleEl = clone.querySelector(".delivery-title") as HTMLElement;
+      const statusEl = clone.querySelector(".delivery-status") as HTMLElement;
+      const feeEl = clone.querySelector(".delivery-fee") as HTMLElement;
+      const sellerEl = clone.querySelector(".delivery-seller") as HTMLElement;
+      const buyerEl = clone.querySelector(".delivery-buyer") as HTMLElement;
+      const itemsEl = clone.querySelector(".delivery-items") as HTMLElement;
+      const confirmDeliveryBtn = clone.querySelector(".btn-confirm-delivery") as HTMLButtonElement;
+
+      titleEl.textContent = `Order #${order.id}`;
+      statusEl.textContent = STATUS_NAMES[statusIndex] || `Unknown (${statusIndex})`;
+      feeEl.textContent = `${ethers.formatEther(order.pristatymoKainaWei)} ETH`;
+      sellerEl.textContent = `Pickup from (Seller): ${order.pardavejas}`;
+      buyerEl.textContent = `Deliver to (Buyer): ${order.pirkejas}`;
+      itemsEl.textContent = `Items: ${itemsSummary.join(", ")}`;
+
+      // Patvirtinti pristatymą galima TIK tada, kai užsakymas yra patvirtintas pardavėjo (statusas == 1)
+      if (statusIndex === 1) {
+        confirmDeliveryBtn.disabled = false;
+        confirmDeliveryBtn.addEventListener("click", async () => {
+          myDeliveriesDialog?.close();
+          await executeTransaction((c) => c.pazymetiPristatyta(order.id));
+        });
+      } else {
+        confirmDeliveryBtn.disabled = true;
+      }
+
+      myDeliveriesList.appendChild(clone);
+    }
+
+    myDeliveriesStatus.textContent = foundDeliveries
+      ? ""
+      : "You have no deliveries assigned to your address.";
+  } catch (err) {
+    console.error("Failed to load courier deliveries:", err);
+    myDeliveriesStatus.textContent = "Error loading deliveries from contract.";
   }
 }
 

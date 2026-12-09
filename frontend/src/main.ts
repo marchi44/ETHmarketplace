@@ -4,6 +4,14 @@ import deployedAddresses from "../../ignition/deployments/chain-31337/deployed_a
 
 const CONTRACT_ADDRESS = deployedAddresses["MarketplaceModule#Marketplace"];
 
+const STATUS_NAMES = [
+  "Paid",
+  "Confirmed",
+  "Delivered",
+  "Completed",
+  "Cancelled"
+];
+
 // 1. Pasakome TypeScript, kad naršyklėje egzistuoja window.ethereum
 declare global {
   interface Window {
@@ -137,11 +145,11 @@ async function executeTransaction(
     // 3. Laukiame, kol transakcija bus patvirtinta bloke
     if (statusEl)
       statusEl.textContent =
-        "Transakcija išsiųsta. Laukiama patvirtinimo bloke...";
+        "Transaction submitted. Awaiting confirmation on the blockchain...";
     await tx.wait();
 
     // 4. Sėkmės žinutė ir duomenų atnaujinimas
-    if (statusEl) statusEl.textContent = "Veiksmas sėkmingai atliktas!";
+    if (statusEl) statusEl.textContent = "Transaction successful!";
 
     // Čia vėliau iškviesime funkciją, kuri atnaujina prekių ir užsakymų sąrašą ekrane:
     // await loadContractData();
@@ -152,13 +160,13 @@ async function executeTransaction(
     // Atpažįstame, ar vartotojas pats atšaukė MetaMask lange, ar sutartis atmetė veiksmą
     if (err.code === 4001 || err.code === "ACTION_REJECTED") {
       if (errorEl)
-        errorEl.textContent = "Transakcija atšaukta MetaMask piniginėje.";
+        errorEl.textContent = "Transaction cancelled in MetaMask wallet.";
     } else {
       const reason =
-        err.reason || err.shortMessage || "Sutartis atmetė veiksmą.";
-      if (errorEl) errorEl.textContent = `Klaida: ${reason}`;
+        err.reason || err.shortMessage || "Contract rejected the transaction.";
+      if (errorEl) errorEl.textContent = `Error: ${reason}`;
     }
-    console.error("Transakcijos klaida:", err);
+    console.error("Transaction error:", err);
   }
 }
 
@@ -316,6 +324,108 @@ async function loadAvailableItemsForPurchase() {
   } catch (err) {
     console.error("Failed to load available items:", err);
     buyItemsStatus.textContent = "Error loading items from contract.";
+  }
+}
+
+const confirmOrdersBtn = document.getElementById("btn-confirm-orders");
+const confirmOrdersDialog = document.getElementById("confirm-orders-dialog") as HTMLDialogElement | null;
+const closeConfirmOrdersBtn = document.getElementById("btn-close-confirm-orders");
+const confirmOrdersList = document.getElementById("confirm-orders-list");
+const confirmOrdersStatus = document.getElementById("confirm-orders-status");
+const confirmOrderTemplate = document.getElementById("confirm-order-template") as HTMLTemplateElement | null;
+
+confirmOrdersBtn?.addEventListener("click", async () => {
+  if (!confirmOrdersDialog) return;
+  confirmOrdersDialog.showModal();
+  await loadSellerOrdersToConfirm();
+});
+
+closeConfirmOrdersBtn?.addEventListener("click", () => {
+  confirmOrdersDialog?.close();
+});
+
+async function loadSellerOrdersToConfirm() {
+  if (!provider || !currentAccount || !confirmOrdersList || !confirmOrdersStatus || !confirmOrderTemplate) return;
+
+  confirmOrdersList.replaceChildren();
+  confirmOrdersStatus.textContent = "Loading your incoming orders...";
+
+  try {
+    const contract = new ethers.Contract(CONTRACT_ADDRESS, contractArtifact.abi, provider);
+    const nextOrderId: bigint = await contract.kitoUzsakymoId();
+
+    let foundOrders = false;
+
+    for (let id = 1n; id < nextOrderId; id++) {
+      const order = await contract.uzsakymai(id);
+
+      // Filtruojame tik tuos užsakymus, kur prisijungęs vartotojas yra pardavėjas
+      if (order.pardavejas.toLowerCase() !== currentAccount.toLowerCase()) {
+        continue;
+      }
+
+      const statusIndex = Number(order.statusas);
+      if (statusIndex !== 0) continue; //rodo tik tuos, kurie laukia patvirtinimo
+
+      foundOrders = true;
+
+      const clone = confirmOrderTemplate.content.cloneNode(true) as DocumentFragment;
+
+      const titleEl = clone.querySelector(".order-title") as HTMLElement;
+      const statusEl = clone.querySelector(".order-status") as HTMLElement;
+      const totalEl = clone.querySelector(".order-total") as HTMLElement;
+      const deliveryEl = clone.querySelector(".order-delivery") as HTMLElement;
+      const buyerEl = clone.querySelector(".order-buyer") as HTMLElement;
+      const actionBoxEl = clone.querySelector(".confirm-action-box") as HTMLElement;
+      const courierInputEl = clone.querySelector(".courier-input") as HTMLInputElement;
+      const submitBtnEl = clone.querySelector(".btn-submit-confirm") as HTMLButtonElement;
+
+      const totalPaidWei = order.sumaWei + order.pristatymoKainaWei;
+
+      titleEl.textContent = `Order #${order.id}`;
+      statusEl.textContent = STATUS_NAMES[statusIndex] || `Unknown (${statusIndex})`;
+      totalEl.textContent = `${ethers.formatEther(totalPaidWei)} ETH`;
+      deliveryEl.textContent = `${ethers.formatEther(order.pristatymoKainaWei)} ETH`;
+      buyerEl.textContent = `Buyer: ${order.pirkejas}`;
+
+      // Patvirtinti ir paskirti kurjerį galima tik tada, kai statusas yra 0 (Sumoketa)
+      if (statusIndex === 0) {
+        submitBtnEl.addEventListener("click", async () => {
+          const courierAddress = courierInputEl.value.trim();
+
+          // Patikriname, ar adresas validus ir ar kurjeris nėra pats pardavėjas/pirkėjas
+          if (!ethers.isAddress(courierAddress)) {
+            alert("Please enter a valid Ethereum address (0x...).");
+            return;
+          }
+          if (
+            courierAddress.toLowerCase() === currentAccount!.toLowerCase() ||
+            courierAddress.toLowerCase() === order.pirkejas.toLowerCase()
+          ) {
+            alert("Courier cannot be the buyer or the seller.");
+            return;
+          }
+
+          confirmOrdersDialog?.close();
+
+          await executeTransaction((contract) =>
+            contract.patvirtintiUzsakyma(order.id, courierAddress)
+          );
+        });
+      } else {
+        // Jei užsakymas jau patvirtintas, pristatytas ar atšauktas – paslepiame įvedimo laukelį
+        actionBoxEl.style.display = "none";
+      }
+
+      confirmOrdersList.appendChild(clone);
+    }
+
+    confirmOrdersStatus.textContent = foundOrders
+      ? ""
+      : "You have no incoming orders.";
+  } catch (err) {
+    console.error("Failed to load seller orders:", err);
+    confirmOrdersStatus.textContent = "Error loading orders from contract.";
   }
 }
 

@@ -21,7 +21,7 @@ describe("Marketplace", function () {
   }
 
   it("Sekminga eiga: krepselio pirkimas, likucio mazinimas ir lesu padalinimas", async function () {
-    const { marketplace, pardavejas, pirkejas, kurjeris, kaina1, pristatymas1, kaina2, ethers } = await deployFixture();
+    const { marketplace, pardavejas, pirkejas, kurjeris, kaina1, pristatymas1, kaina2, ethers, networkHelpers } = await deployFixture();
 
     const krepselis = [
       { prekesId: 1, kiekis: 2 },

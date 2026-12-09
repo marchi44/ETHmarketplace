@@ -37,7 +37,9 @@ async function handleAccountConnected(account: string) {
   // Patikriname tinklo Chain ID
   const network = await provider.getNetwork();
   if (network.chainId !== HARDHAT_CHAIN_ID) {
-    alert(`Netinkamas tinklas! Pasirinkite Hardhat Localhost (Chain ID: ${HARDHAT_CHAIN_ID})`);
+    alert(
+      `Netinkamas tinklas! Pasirinkite Hardhat Localhost (Chain ID: ${HARDHAT_CHAIN_ID})`,
+    );
     showDashboard(false);
     return;
   }
@@ -60,7 +62,9 @@ async function connectWallet() {
     return;
   }
   try {
-    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    const accounts = await window.ethereum.request({
+      method: "eth_requestAccounts",
+    });
     await handleAccountConnected(accounts[0]);
   } catch (err: any) {
     console.error("Prisijungimas atšauktas arba įvyko klaida:", err);
@@ -94,13 +98,17 @@ if (window.ethereum) {
 }
 
 // 6. Pririšame funkciją prie mygtuko (įsitikink, kad index.html yra <button id="btn-connect">)
-document.getElementById("btn-connect")?.addEventListener("click", connectWallet);
+document
+  .getElementById("btn-connect")
+  ?.addEventListener("click", connectWallet);
 
 // 7. Funkcija, kuri vykdo transakciją ir atnaujina statusą
 import contractArtifact from "../../artifacts/contracts/marketplace.sol/Marketplace.json"; // Pritaikyk pagal savo JSON failo pavadinimą
 
 async function executeTransaction(
-  actionFn: (contract: ethers.Contract) => Promise<ethers.ContractTransactionResponse>
+  actionFn: (
+    contract: ethers.Contract,
+  ) => Promise<ethers.ContractTransactionResponse>,
 ) {
   if (!signer) {
     alert("Pirmiausia prisijunkite per MetaMask!");
@@ -112,34 +120,42 @@ async function executeTransaction(
 
   // Išvalome senus pranešimus prieš naują veiksmą
   if (errorEl) errorEl.textContent = "";
-  if (statusEl) statusEl.textContent = "Patvirtinkite transakciją MetaMask piniginėje...";
+  if (statusEl)
+    statusEl.textContent = "Patvirtinkite transakciją MetaMask piniginėje...";
 
   try {
     // 1. Sukuriame sutarties objektą su signer (nes keisime būseną)
-    const contract = new ethers.Contract(CONTRACT_ADDRESS, contractArtifact.abi, signer);
+    const contract = new ethers.Contract(
+      CONTRACT_ADDRESS,
+      contractArtifact.abi,
+      signer,
+    );
 
     // 2. Iškviečiame konkrečią sutarties funkciją (atsidaro MetaMask langas)
     const tx = await actionFn(contract);
 
     // 3. Laukiame, kol transakcija bus patvirtinta bloke
-    if (statusEl) statusEl.textContent = "Transakcija išsiųsta. Laukiama patvirtinimo bloke...";
+    if (statusEl)
+      statusEl.textContent =
+        "Transakcija išsiųsta. Laukiama patvirtinimo bloke...";
     await tx.wait();
 
     // 4. Sėkmės žinutė ir duomenų atnaujinimas
     if (statusEl) statusEl.textContent = "Veiksmas sėkmingai atliktas!";
-    
+
     // Čia vėliau iškviesime funkciją, kuri atnaujina prekių ir užsakymų sąrašą ekrane:
     // await loadContractData();
-
   } catch (err: any) {
     // Išvalome laukimo pranešimą
     if (statusEl) statusEl.textContent = "";
 
     // Atpažįstame, ar vartotojas pats atšaukė MetaMask lange, ar sutartis atmetė veiksmą
     if (err.code === 4001 || err.code === "ACTION_REJECTED") {
-      if (errorEl) errorEl.textContent = "Transakcija atšaukta MetaMask piniginėje.";
+      if (errorEl)
+        errorEl.textContent = "Transakcija atšaukta MetaMask piniginėje.";
     } else {
-      const reason = err.reason || err.shortMessage || "Sutartis atmetė veiksmą.";
+      const reason =
+        err.reason || err.shortMessage || "Sutartis atmetė veiksmą.";
       if (errorEl) errorEl.textContent = `Klaida: ${reason}`;
     }
     console.error("Transakcijos klaida:", err);
@@ -147,7 +163,9 @@ async function executeTransaction(
 }
 
 // naujos prekes sukurtimas
-const listingModal = document.getElementById("post-listing-dialog") as HTMLDialogElement;
+const listingModal = document.getElementById(
+  "post-listing-dialog",
+) as HTMLDialogElement;
 const openModalBtn = document.getElementById("btn-create-listing");
 const closeModalBtn = document.getElementById("btn-cancel-listing");
 const listingForm = document.getElementById("listing-form") as HTMLFormElement;
@@ -164,9 +182,13 @@ listingForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
 
   const name = (document.getElementById("item-name") as HTMLInputElement).value;
-  const priceEth = (document.getElementById("item-price") as HTMLInputElement).value;
-  const deliveryEth = (document.getElementById("delivery-price") as HTMLInputElement).value;
-  const count = (document.getElementById("inventory-count") as HTMLInputElement).value;
+  const priceEth = (document.getElementById("item-price") as HTMLInputElement)
+    .value;
+  const deliveryEth = (
+    document.getElementById("delivery-price") as HTMLInputElement
+  ).value;
+  const count = (document.getElementById("inventory-count") as HTMLInputElement)
+    .value;
 
   const priceWei = ethers.parseEther(priceEth);
   const deliveryWei = ethers.parseEther(deliveryEth);
@@ -175,11 +197,127 @@ listingForm?.addEventListener("submit", async (e) => {
   listingModal.close();
 
   await executeTransaction((contract) =>
-    contract.paskelbtiPreke(name, priceWei, deliveryWei, BigInt(count))
+    contract.paskelbtiPreke(name, priceWei, deliveryWei, BigInt(count)),
   );
 
   listingForm.reset();
 });
+
+const buyBtn = document.getElementById("btn-buy");
+const buyDialog = document.getElementById(
+  "buy-item-dialog",
+) as HTMLDialogElement | null;
+const closeBuyDialogBtn = document.getElementById("btn-close-buy-dialog");
+const buyItemsList = document.getElementById("buy-items-list");
+const buyItemsStatus = document.getElementById("buy-items-status");
+const buyItemTemplate = document.getElementById(
+  "buy-item-template",
+) as HTMLTemplateElement | null;
+
+buyBtn?.addEventListener("click", async () => {
+  if (!buyDialog) return;
+  buyDialog.showModal();
+  await loadAvailableItemsForPurchase();
+});
+
+closeBuyDialogBtn?.addEventListener("click", () => {
+  buyDialog?.close();
+});
+
+async function loadAvailableItemsForPurchase() {
+  if (
+    !provider ||
+    !currentAccount ||
+    !buyItemsList ||
+    !buyItemsStatus ||
+    !buyItemTemplate
+  )
+    return;
+
+  // Išvalome senus elementus nenaudodami innerHTML
+  buyItemsList.replaceChildren();
+  buyItemsStatus.textContent = "Loading available items...";
+
+  try {
+    const contract = new ethers.Contract(
+      CONTRACT_ADDRESS,
+      contractArtifact.abi,
+      provider,
+    );
+    const nextId: bigint = await contract.kitaPrekesId();
+
+    let hasItems = false;
+
+    for (let id = 1n; id < nextId; id++) {
+      const item = await contract.prekes(id);
+
+      // Filtruojame: aktyvi prekė, likutis > 0, ir ne paties prisijungusio pardavėjo
+      const isSeller =
+        item.pardavejas.toLowerCase() === currentAccount.toLowerCase();
+      if (!item.arAktyvus || item.likutis === 0n || isSeller) {
+        continue;
+      }
+
+      hasItems = true;
+
+      // Klonuojame HTML šabloną iš index.html
+      const clone = buyItemTemplate.content.cloneNode(true) as DocumentFragment;
+
+      const titleEl = clone.querySelector(".item-title") as HTMLElement;
+      const priceEl = clone.querySelector(".item-price") as HTMLElement;
+      const deliveryEl = clone.querySelector(".item-delivery") as HTMLElement;
+      const stockEl = clone.querySelector(".item-stock") as HTMLElement;
+      const sellerEl = clone.querySelector(".item-seller") as HTMLElement;
+      const qtyLabelEl = clone.querySelector(".qty-label") as HTMLLabelElement;
+      const qtyInputEl = clone.querySelector(".qty-input") as HTMLInputElement;
+      const confirmBtnEl = clone.querySelector(
+        ".btn-confirm-buy",
+      ) as HTMLButtonElement;
+
+      // Užpildome tekstus per textContent
+      titleEl.textContent = `#${item.id} – ${item.pavadinimas}`;
+      priceEl.textContent = `${ethers.formatEther(item.kainaWei)} ETH`;
+      deliveryEl.textContent = `${ethers.formatEther(item.pristatymoKainaWei)} ETH`;
+      stockEl.textContent = item.likutis.toString();
+      sellerEl.textContent = `Seller: ${item.pardavejas}`;
+
+      const inputId = `buy-qty-${item.id}`;
+      qtyLabelEl.htmlFor = inputId;
+      qtyLabelEl.textContent = `Quantity (max ${item.likutis}): `;
+      qtyInputEl.id = inputId;
+      qtyInputEl.max = item.likutis.toString();
+
+      // Pririšame pirkimo mygtuko įvykį tiesiai prie šios kortelės
+      confirmBtnEl.addEventListener("click", async () => {
+        const qty = BigInt(qtyInputEl.value || "0");
+
+        if (qty <= 0n || qty > item.likutis) {
+          alert(`Please enter a valid quantity between 1 and ${item.likutis}.`);
+          return;
+        }
+
+        const totalWei = item.kainaWei * qty + item.pristatymoKainaWei;
+
+        buyDialog?.close();
+
+        await executeTransaction((contract) =>
+          contract.sukurtiUzsakyma([{ prekesId: item.id, kiekis: qty }], {
+            value: totalWei,
+          }),
+        );
+      });
+
+      buyItemsList.appendChild(clone);
+    }
+
+    buyItemsStatus.textContent = hasItems
+      ? ""
+      : "No items available from other sellers right now.";
+  } catch (err) {
+    console.error("Failed to load available items:", err);
+    buyItemsStatus.textContent = "Error loading items from contract.";
+  }
+}
 
 // Paleidžiame tikrinimą užsikrovus puslapiui
 checkIfAlreadyConnected();

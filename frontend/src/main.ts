@@ -567,5 +567,82 @@ async function loadMyOrders() {
   }
 }
 
+const myListingsBtn = document.getElementById("btn-my-listings");
+const myListingsDialog = document.getElementById("my-listings-dialog") as HTMLDialogElement | null;
+const closeMyListingsBtn = document.getElementById("btn-close-my-listings");
+const myListingsList = document.getElementById("my-listings-list");
+const myListingsStatus = document.getElementById("my-listings-status");
+const myListingTemplate = document.getElementById("my-listing-template") as HTMLTemplateElement | null;
+
+myListingsBtn?.addEventListener("click", async () => {
+  if (!myListingsDialog) return;
+  myListingsDialog.showModal();
+  await loadMyListings();
+});
+
+closeMyListingsBtn?.addEventListener("click", () => {
+  myListingsDialog?.close();
+});
+
+async function loadMyListings() {
+  if (!provider || !currentAccount || !myListingsList || !myListingsStatus || !myListingTemplate) return;
+
+  myListingsList.replaceChildren();
+  myListingsStatus.textContent = "Loading your listings...";
+
+  try {
+    const contract = new ethers.Contract(CONTRACT_ADDRESS, contractArtifact.abi, provider);
+    const nextItemId: bigint = await contract.kitaPrekesId();
+
+    let foundListings = false;
+
+    for (let id = 1n; id < nextItemId; id++) {
+      const item = await contract.prekes(id);
+
+      // Filter only items posted by the connected seller
+      if (item.pardavejas.toLowerCase() !== currentAccount.toLowerCase()) {
+        continue;
+      }
+
+      foundListings = true;
+
+      const clone = myListingTemplate.content.cloneNode(true) as DocumentFragment;
+
+      const titleEl = clone.querySelector(".listing-title") as HTMLElement;
+      const statusEl = clone.querySelector(".listing-status") as HTMLElement;
+      const priceEl = clone.querySelector(".listing-price") as HTMLElement;
+      const deliveryEl = clone.querySelector(".listing-delivery") as HTMLElement;
+      const stockEl = clone.querySelector(".listing-stock") as HTMLElement;
+      const deactivateBtn = clone.querySelector(".btn-deactivate-listing") as HTMLButtonElement;
+
+      titleEl.textContent = `#${item.id} – ${item.pavadinimas}`;
+      statusEl.textContent = item.arAktyvus ? "Active" : "Deactivated";
+      priceEl.textContent = `${ethers.formatEther(item.kainaWei)} ETH`;
+      deliveryEl.textContent = `${ethers.formatEther(item.pristatymoKainaWei)} ETH`;
+      stockEl.textContent = item.likutis.toString();
+
+      // Enable deactivate button only if the listing is currently active
+      if (item.arAktyvus) {
+        deactivateBtn.disabled = false;
+        deactivateBtn.addEventListener("click", async () => {
+          myListingsDialog?.close();
+          await executeTransaction((c) => c.deaktyvuotiPreke(item.id));
+        });
+      } else {
+        deactivateBtn.disabled = true;
+      }
+
+      myListingsList.appendChild(clone);
+    }
+
+    myListingsStatus.textContent = foundListings
+      ? ""
+      : "You haven't posted any listings yet.";
+  } catch (err) {
+    console.error("Failed to load seller listings:", err);
+    myListingsStatus.textContent = "Error loading your listings from contract.";
+  }
+}
+
 // Paleidžiame tikrinimą užsikrovus puslapiui
 checkIfAlreadyConnected();

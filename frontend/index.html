@@ -6,17 +6,65 @@
     <title>ETH Marketplace</title>
   </head>
   <body>
-    <!-- Pataisyta iš loginView į login-view -->
     <div id="login-view">
       <button id="btn-connect">Connect MetaMask Wallet</button>
     </div>
 
-    <!-- Pataisyta iš appView į dashboard-view -->
-    <div id="dashboard-view" style="display: none;">
+    <div id="dashboard-view" style="display: none">
       <h1>Welcome to the ETH Marketplace</h1>
-      <!-- Pataisyta iš walletAddress į user-address ir pridėtas network-id -->
       <p>Your connected wallet address: <span id="user-address"></span></p>
       <p>Network Chain ID: <span id="network-id"></span></p>
+      <p id="tx-status" style="color: blue; font-weight: bold;"></p>
+      <p id="action-error" style="color: red; font-weight: bold;"></p>
+
+      <div class="function-btns">
+        <button id="btn-create-listing">Post listing</button>
+        <button id="btn-buy">Buy Item</button>
+        <button id="btn-return">Return Item</button>
+      </div>
+
+      <dialog id="post-listing-dialog">
+        <div id="post-listing">
+          <form id="listing-form">
+            <h2>Post a New Listing</h2>
+            <label for="item-name">Item Name:</label>
+            <input type="text" id="item-name" name="item-name" required />
+            <br />
+            <label for="item-price">Item Price (ETH):</label>
+            <input
+              type="number"
+              id="item-price"
+              name="item-price"
+              min="0.001"
+              step="any"
+              required
+            />
+            <br />
+            <label for="inventory-count">Available count:</label>
+            <input
+              type="number"
+              id="inventory-count"
+              name="inventory-count"
+              min="1"
+              step="1"
+              required
+            />
+            <br />
+            <label for="delivery-price">Delivery Price (ETH):</label>
+            <input
+              type="number"
+              id="delivery-price"
+              name="delivery-price"
+              min="0.00001"
+              step="any"
+              required
+            />
+            <br />
+            <button type="submit">Submit Listing</button>
+            <button type="button" id="btn-cancel-listing">Cancel</button>
+          </form>
+        </div>
+      </dialog>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

@@ -1,5 +1,9 @@
 import { ethers } from "ethers";
 
+import deployedAddresses from "../../ignition/deployments/chain-31337/deployed_addresses.json";
+
+const CONTRACT_ADDRESS = deployedAddresses["MarketplaceModule#Marketplace"];
+
 // 1. Pasakome TypeScript, kad naršyklėje egzistuoja window.ethereum
 declare global {
   interface Window {
@@ -91,6 +95,91 @@ if (window.ethereum) {
 
 // 6. Pririšame funkciją prie mygtuko (įsitikink, kad index.html yra <button id="btn-connect">)
 document.getElementById("btn-connect")?.addEventListener("click", connectWallet);
+
+// 7. Funkcija, kuri vykdo transakciją ir atnaujina statusą
+import contractArtifact from "../../artifacts/contracts/marketplace.sol/Marketplace.json"; // Pritaikyk pagal savo JSON failo pavadinimą
+
+async function executeTransaction(
+  actionFn: (contract: ethers.Contract) => Promise<ethers.ContractTransactionResponse>
+) {
+  if (!signer) {
+    alert("Pirmiausia prisijunkite per MetaMask!");
+    return;
+  }
+
+  const statusEl = document.getElementById("tx-status");
+  const errorEl = document.getElementById("action-error");
+
+  // Išvalome senus pranešimus prieš naują veiksmą
+  if (errorEl) errorEl.textContent = "";
+  if (statusEl) statusEl.textContent = "Patvirtinkite transakciją MetaMask piniginėje...";
+
+  try {
+    // 1. Sukuriame sutarties objektą su signer (nes keisime būseną)
+    const contract = new ethers.Contract(CONTRACT_ADDRESS, contractArtifact.abi, signer);
+
+    // 2. Iškviečiame konkrečią sutarties funkciją (atsidaro MetaMask langas)
+    const tx = await actionFn(contract);
+
+    // 3. Laukiame, kol transakcija bus patvirtinta bloke
+    if (statusEl) statusEl.textContent = "Transakcija išsiųsta. Laukiama patvirtinimo bloke...";
+    await tx.wait();
+
+    // 4. Sėkmės žinutė ir duomenų atnaujinimas
+    if (statusEl) statusEl.textContent = "Veiksmas sėkmingai atliktas!";
+    
+    // Čia vėliau iškviesime funkciją, kuri atnaujina prekių ir užsakymų sąrašą ekrane:
+    // await loadContractData();
+
+  } catch (err: any) {
+    // Išvalome laukimo pranešimą
+    if (statusEl) statusEl.textContent = "";
+
+    // Atpažįstame, ar vartotojas pats atšaukė MetaMask lange, ar sutartis atmetė veiksmą
+    if (err.code === 4001 || err.code === "ACTION_REJECTED") {
+      if (errorEl) errorEl.textContent = "Transakcija atšaukta MetaMask piniginėje.";
+    } else {
+      const reason = err.reason || err.shortMessage || "Sutartis atmetė veiksmą.";
+      if (errorEl) errorEl.textContent = `Klaida: ${reason}`;
+    }
+    console.error("Transakcijos klaida:", err);
+  }
+}
+
+// naujos prekes sukurtimas
+const listingModal = document.getElementById("post-listing-dialog") as HTMLDialogElement;
+const openModalBtn = document.getElementById("btn-create-listing");
+const closeModalBtn = document.getElementById("btn-cancel-listing");
+const listingForm = document.getElementById("listing-form") as HTMLFormElement;
+
+openModalBtn?.addEventListener("click", () => {
+  listingModal.showModal();
+});
+
+closeModalBtn?.addEventListener("click", () => {
+  listingModal.close();
+});
+
+listingForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const name = (document.getElementById("item-name") as HTMLInputElement).value;
+  const priceEth = (document.getElementById("item-price") as HTMLInputElement).value;
+  const deliveryEth = (document.getElementById("delivery-price") as HTMLInputElement).value;
+  const count = (document.getElementById("inventory-count") as HTMLInputElement).value;
+
+  const priceWei = ethers.parseEther(priceEth);
+  const deliveryWei = ethers.parseEther(deliveryEth);
+
+  // Uždarome langą prieš siunčiant transakciją (kad matytum transakcijos statusą pagrindiniame lange)
+  listingModal.close();
+
+  await executeTransaction((contract) =>
+    contract.paskelbtiPreke(name, priceWei, deliveryWei, BigInt(count))
+  );
+
+  listingForm.reset();
+});
 
 // Paleidžiame tikrinimą užsikrovus puslapiui
 checkIfAlreadyConnected();

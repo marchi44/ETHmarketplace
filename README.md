@@ -7,6 +7,24 @@ Mano v0.2 versija išsiskyrė šiais trūkumais:
 <br>
 Atsižvelgiant į šiuos trūkumus, pasirinkau patobulinti projektą **kodo struktūros** ir **klaidų apdorojimo** srityse.
 
+## src aplanko strukrūra
+prompt
+```
+Paskirstyk mano main.ts failą į kelis atskirus failus, kuriuose būtų surašyti susiję procesai
+```
+
+Gemini Hydrogen (High) pasiūlyta nauja failų struktūra:
+```
+src/
+├── config.ts     # Sutarties adresas, ABI, būsenų pavadinimai ir tinklo ID
+├── wallet.ts     # MetaMask prisijungimas, provider/signer būsena ir transakcijų vykdymas
+├── balance.ts    # Lėšų atsiėmimo balanso atnaujinimas ir pradelstų užsakymų baneris
+├── seller.ts     # Prekės paskelbimas, pardavėjo prekių sąrašas ir užsakymų tvirtinimas
+├── buyer.ts      # Prekių pirkimas ir pirkėjo užsakymų valdymas
+├── courier.ts    # Kurjerio pristatymų sąrašas ir pristatymo patvirtinimas
+└── main.ts       # Pagrindinis įėjimo taškas, sujungiantis visus modulius
+```
+
 ### Paleidimo instrukcijos:
 1. **Priklausomybių diegimas:**
    ```bash

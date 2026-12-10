@@ -1,4 +1,29 @@
 # Išmanioji sutartis v0.2
+## Sutarties demo
+### Prisijungimas
+Naujai apsilankius puslapyje, naudotojas mato tokį vaizdą: <br>
+![login page](image.png)
+Paspaudus `Connect` mygtuką, iššoka MetaMask plėtinio pop-up: <br>
+![metamask](image-1.png)
+
+---
+### Pagrindinis puslapis
+Kai naudotojas prisijungia, jis gali pasiekti pagrindinį puslapį, iš kurio vykdo visas užduotis: <br>
+![main-page](image-2.png)
+* Paspaudus `Post listing` mygtuką, gaunamas šis pop-up langas, kuriame pardavėjas gali įrašyti prekės informaciją: <br>
+![post-listing](image-3.png)
+* Paspaudus `Buy` mygtuką, pirkėjas gali matyti visas (išskyrus savo pačio) prekes, kurias galima įsigyti: <br>
+![buy-page](image-4.png)
+* Paspaudus `My Listings` mygtuką, pardavėjas gali matyti savo įkeltas prekes. Taip pat iš šio lango gali deaktyvuoti prekę: <br>
+![my-listings](image-5.png)
+* Paspaudus 'My orders' mygtuką, pirkėjas gali matyti savo jau užsakytas prekes bei jas valdyti. Užsakymo valdymo funkcijų mygtukai yra išjungti bei pilkšvi, jei tuo metu funkcija neprieinama: <br>
+![my-orders](image-6.png)
+*Paspaudus `My Deliveries` mygtyką, kurjeris gali matyti jam priskirtus užsakymus bei pažymėti juos kaip įvykdytus: <br>
+![alt text](image-8.png)
+* Paspaudus `Confirm Orders` mygtuką, pardavėjas gali priskirti prekes kurjeriui pagal adresą bei patvirtinti užsakymą: <br>
+![alt text](image-7.png)
+
+
 ## Sprendžiama problema ir modelio išplėtimai
 
 Išmanioji sutartis `Marketplace` sprendžia pasitikėjimo problemą elektroninėje prekyboje tarp nepažįstamų asmenų (pirkėjo ir pardavėjo). Pirkėjo sumokėti `wei` laikomi sutarties balanse ir išmokami pardavėjui bei kurjeriui tik tada, kai įvykdomos visos užsakymo ir pristatymo sąlygos.
@@ -98,14 +123,14 @@ sequenceDiagram
 * Chai + Mocha (Automatiniai sutarties testai)
 
 ### Kaip interneto sąsaja gauna sutarties adresą ir ABI
-1. Sutarties adresas (Contract Adress):
+1. Sutarties adresas (Contract Adress): <br>
 Importuojamas tiesiogiai iš Hardhat Ignition sugeneruoto diegimo žurnalo
 ```
 import deployedAddresses from "../../ignition/deployments/chain-31337/deployed_addresses.json";
 
 const CONTRACT_ADDRESS = deployedAddresses["MarketplaceModule#Marketplace"];
 ```
-2. Sutarties ABI (Application Binary Interface):
+2. Sutarties ABI (Application Binary Interface): <br>
 Importuojamas iš Hardhat sukompiliuoto artefakto JSON failo
 ```
 import contractArtifact from "../../artifacts/contracts/marketplace.sol/Marketplace.json";

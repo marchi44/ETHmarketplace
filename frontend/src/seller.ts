@@ -5,26 +5,34 @@ import {
   currentAccount,
   getReadContract,
   executeTransaction,
+  isTransactionPending,
 } from "./wallet";
 import {
   clearModalError,
   formatErrorMessage,
   setListStatus,
   showModalError,
-} from "./ui.ts";
+  withButtonLoading,
+} from "./ui";
 
 export function initSellerUI() {
   // 1. Naujos prekės sukūrimas
   const listingModal = document.getElementById(
     "post-listing-dialog",
   ) as HTMLDialogElement | null;
-  const openModalBtn = document.getElementById("btn-create-listing");
+  const openModalBtn = document.getElementById(
+    "btn-create-listing",
+  ) as HTMLButtonElement | null;
   const closeModalBtn = document.getElementById("btn-cancel-listing");
   const listingForm = document.getElementById(
     "listing-form",
   ) as HTMLFormElement | null;
+  const submitListingBtn = listingForm?.querySelector(
+    'button[type="submit"]',
+  ) as HTMLButtonElement | null;
 
   openModalBtn?.addEventListener("click", () => {
+    if (isTransactionPending) return;
     clearModalError(listingModal);
     listingModal?.showModal();
   });
@@ -36,6 +44,7 @@ export function initSellerUI() {
 
   listingForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (isTransactionPending) return;
     clearModalError(listingModal);
 
     const name = (
@@ -79,27 +88,37 @@ export function initSellerUI() {
       return;
     }
 
+    if (submitListingBtn) submitListingBtn.disabled = true;
     listingModal?.close();
 
-    await executeTransaction((contract) =>
-      contract.paskelbtiPreke(name, priceWei, deliveryWei, stockCount),
-    );
-
-    listingForm.reset();
+    try {
+      await executeTransaction(
+        (contract) =>
+          contract.paskelbtiPreke(name, priceWei, deliveryWei, stockCount),
+        openModalBtn,
+      );
+      listingForm.reset();
+    } finally {
+      if (submitListingBtn) submitListingBtn.disabled = false;
+    }
   });
 
   // 2. Pardavėjo prekių sąrašas (My Listings)
-  const myListingsBtn = document.getElementById("btn-my-listings");
+  const myListingsBtn = document.getElementById(
+    "btn-my-listings",
+  ) as HTMLButtonElement | null;
   const myListingsDialog = document.getElementById(
     "my-listings-dialog",
   ) as HTMLDialogElement | null;
   const closeMyListingsBtn = document.getElementById("btn-close-my-listings");
 
   myListingsBtn?.addEventListener("click", async () => {
-    if (!myListingsDialog) return;
+    if (!myListingsDialog || isTransactionPending) return;
     clearModalError(myListingsDialog);
     myListingsDialog.showModal();
-    await loadMyListings(myListingsDialog);
+    await withButtonLoading(myListingsBtn, "Loading...", () =>
+      loadMyListings(myListingsDialog, myListingsBtn),
+    );
   });
 
   closeMyListingsBtn?.addEventListener("click", () => {
@@ -108,7 +127,9 @@ export function initSellerUI() {
   });
 
   // 3. Gautų užsakymų tvirtinimas (Confirm Orders)
-  const confirmOrdersBtn = document.getElementById("btn-confirm-orders");
+  const confirmOrdersBtn = document.getElementById(
+    "btn-confirm-orders",
+  ) as HTMLButtonElement | null;
   const confirmOrdersDialog = document.getElementById(
     "confirm-orders-dialog",
   ) as HTMLDialogElement | null;
@@ -117,10 +138,12 @@ export function initSellerUI() {
   );
 
   confirmOrdersBtn?.addEventListener("click", async () => {
-    if (!confirmOrdersDialog) return;
+    if (!confirmOrdersDialog || isTransactionPending) return;
     clearModalError(confirmOrdersDialog);
     confirmOrdersDialog.showModal();
-    await loadSellerOrdersToConfirm(confirmOrdersDialog);
+    await withButtonLoading(confirmOrdersBtn, "Loading...", () =>
+      loadSellerOrdersToConfirm(confirmOrdersDialog, confirmOrdersBtn),
+    );
   });
 
   closeConfirmOrdersBtn?.addEventListener("click", () => {
@@ -129,7 +152,10 @@ export function initSellerUI() {
   });
 }
 
-async function loadMyListings(dialog: HTMLDialogElement) {
+async function loadMyListings(
+  dialog: HTMLDialogElement,
+  triggerBtn: HTMLButtonElement | null,
+) {
   const myListingsList = document.getElementById("my-listings-list");
   const myListingsStatus = document.getElementById("my-listings-status");
   const myListingTemplate = document.getElementById(
@@ -183,11 +209,16 @@ async function loadMyListings(dialog: HTMLDialogElement) {
       deliveryEl.textContent = `${ethers.formatEther(item.pristatymoKainaWei)} ETH`;
       stockEl.textContent = item.likutis.toString();
 
-      if (item.arAktyvus) {
+      if (item.arAktyvus && !isTransactionPending) {
         deactivateBtn.disabled = false;
         deactivateBtn.addEventListener("click", async () => {
+          if (isTransactionPending) return;
+          deactivateBtn.disabled = true;
           dialog.close();
-          await executeTransaction((c) => c.deaktyvuotiPreke(item.id));
+          await executeTransaction(
+            (c) => c.deaktyvuotiPreke(item.id),
+            triggerBtn,
+          );
         });
       } else {
         deactivateBtn.disabled = true;
@@ -210,7 +241,10 @@ async function loadMyListings(dialog: HTMLDialogElement) {
   }
 }
 
-async function loadSellerOrdersToConfirm(dialog: HTMLDialogElement) {
+async function loadSellerOrdersToConfirm(
+  dialog: HTMLDialogElement,
+  triggerBtn: HTMLButtonElement | null,
+) {
   const confirmOrdersList = document.getElementById("confirm-orders-list");
   const confirmOrdersStatus = document.getElementById("confirm-orders-status");
   const confirmOrderTemplate = document.getElementById(
@@ -279,8 +313,10 @@ async function loadSellerOrdersToConfirm(dialog: HTMLDialogElement) {
       totalEl.textContent = `${ethers.formatEther(totalPaidWei)} ETH`;
       deliveryEl.textContent = `${ethers.formatEther(order.pristatymoKainaWei)} ETH`;
       buyerEl.textContent = `Buyer: ${order.pirkejas}`;
+      submitBtnEl.disabled = isTransactionPending;
 
       submitBtnEl.addEventListener("click", async () => {
+        if (isTransactionPending) return;
         clearModalError(dialog);
         const courierAddress = courierInputEl.value.trim();
 
@@ -302,10 +338,12 @@ async function loadSellerOrdersToConfirm(dialog: HTMLDialogElement) {
           return;
         }
 
+        submitBtnEl.disabled = true;
         dialog.close();
 
-        await executeTransaction((c) =>
-          c.patvirtintiUzsakyma(order.id, courierAddress),
+        await executeTransaction(
+          (c) => c.patvirtintiUzsakyma(order.id, courierAddress),
+          triggerBtn,
         );
       });
 

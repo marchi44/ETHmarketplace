@@ -3,13 +3,16 @@ import { CONTRACT_ADDRESS, CONTRACT_ABI, HARDHAT_CHAIN_ID } from "./config";
 import {
   clearMessages,
   formatErrorMessage,
+  lockDashboardActions,
   showError,
   showStatus,
+  withButtonLoading,
 } from "./ui";
 
 export let provider: ethers.BrowserProvider | null = null;
 export let signer: ethers.Signer | null = null;
 export let currentAccount: string | null = null;
+export let isTransactionPending = false;
 
 type RefreshCallback = () => Promise<void>;
 let onStateRefresh: RefreshCallback | null = null;
@@ -79,23 +82,21 @@ export async function connectWallet() {
     "btn-connect",
   ) as HTMLButtonElement | null;
 
-  try {
-    if (connectBtn) connectBtn.disabled = true;
-    clearMessages();
+  await withButtonLoading(connectBtn, "Connecting...", async () => {
+    try {
+      clearMessages();
+      const accounts = await window.ethereum.request({
+        method: "eth_requestAccounts",
+      });
 
-    const accounts = await window.ethereum.request({
-      method: "eth_requestAccounts",
-    });
-
-    if (accounts && accounts.length > 0) {
-      await handleAccountConnected(accounts[0]);
+      if (accounts && accounts.length > 0) {
+        await handleAccountConnected(accounts[0]);
+      }
+    } catch (err) {
+      showError(formatErrorMessage(err, "Failed to connect MetaMask wallet."));
+      console.error("Wallet connection failed:", err);
     }
-  } catch (err) {
-    showError(formatErrorMessage(err, "Failed to connect MetaMask wallet."));
-    console.error("Wallet connection failed:", err);
-  } finally {
-    if (connectBtn) connectBtn.disabled = false;
-  }
+  });
 }
 
 export async function checkIfAlreadyConnected() {
@@ -139,10 +140,24 @@ export async function executeTransaction(
   actionFn: (
     contract: ethers.Contract,
   ) => Promise<ethers.ContractTransactionResponse>,
+  triggerBtn: HTMLButtonElement | null = null,
 ) {
+  if (isTransactionPending) {
+    return;
+  }
+
   if (!signer) {
     showError("Please connect your MetaMask wallet first.");
     return;
+  }
+
+  isTransactionPending = true;
+  const unlockActions = lockDashboardActions();
+  const prevBtnText = triggerBtn?.textContent ?? "";
+
+  if (triggerBtn) {
+    triggerBtn.setAttribute("aria-busy", "true");
+    triggerBtn.textContent = "Processing...";
   }
 
   showStatus("Please confirm the transaction in your MetaMask wallet...");
@@ -162,12 +177,19 @@ export async function executeTransaction(
     await tx.wait();
 
     showStatus("Transaction successful!");
-
-    if (onStateRefresh) {
-      await onStateRefresh();
-    }
   } catch (err) {
     showError(formatErrorMessage(err, "Contract rejected the transaction."));
     console.error("Transaction error:", err);
+  } finally {
+    if (triggerBtn && document.body.contains(triggerBtn)) {
+      triggerBtn.removeAttribute("aria-busy");
+      triggerBtn.textContent = prevBtnText;
+    }
+    unlockActions();
+    isTransactionPending = false;
+  }
+
+  if (onStateRefresh) {
+    await onStateRefresh();
   }
 }

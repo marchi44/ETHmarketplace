@@ -5,15 +5,19 @@ import {
   currentAccount,
   getReadContract,
   executeTransaction,
+  isTransactionPending,
 } from "./wallet";
 import {
   clearModalError,
   formatErrorMessage,
   setListStatus,
-} from "./ui.ts";
+  withButtonLoading,
+} from "./ui";
 
 export function initCourierUI() {
-  const myDeliveriesBtn = document.getElementById("btn-my-deliveries");
+  const myDeliveriesBtn = document.getElementById(
+    "btn-my-deliveries",
+  ) as HTMLButtonElement | null;
   const myDeliveriesDialog = document.getElementById(
     "my-deliveries-dialog",
   ) as HTMLDialogElement | null;
@@ -22,10 +26,12 @@ export function initCourierUI() {
   );
 
   myDeliveriesBtn?.addEventListener("click", async () => {
-    if (!myDeliveriesDialog) return;
+    if (!myDeliveriesDialog || isTransactionPending) return;
     clearModalError(myDeliveriesDialog);
     myDeliveriesDialog.showModal();
-    await loadMyDeliveries(myDeliveriesDialog);
+    await withButtonLoading(myDeliveriesBtn, "Loading...", () =>
+      loadMyDeliveries(myDeliveriesDialog, myDeliveriesBtn),
+    );
   });
 
   closeMyDeliveriesBtn?.addEventListener("click", () => {
@@ -34,7 +40,10 @@ export function initCourierUI() {
   });
 }
 
-async function loadMyDeliveries(dialog: HTMLDialogElement) {
+async function loadMyDeliveries(
+  dialog: HTMLDialogElement,
+  triggerBtn: HTMLButtonElement | null,
+) {
   const myDeliveriesList = document.getElementById("my-deliveries-list");
   const myDeliveriesStatus = document.getElementById("my-deliveries-status");
   const myDeliveryTemplate = document.getElementById(
@@ -97,11 +106,16 @@ async function loadMyDeliveries(dialog: HTMLDialogElement) {
       buyerEl.textContent = `Deliver to (Buyer): ${order.pirkejas}`;
       itemsEl.textContent = `Items: ${itemsSummary.join(", ")}`;
 
-      if (statusIndex === 1) {
+      if (statusIndex === 1 && !isTransactionPending) {
         confirmDeliveryBtn.disabled = false;
         confirmDeliveryBtn.addEventListener("click", async () => {
+          if (isTransactionPending) return;
+          confirmDeliveryBtn.disabled = true;
           dialog.close();
-          await executeTransaction((c) => c.pazymetiPristatyta(order.id));
+          await executeTransaction(
+            (c) => c.pazymetiPristatyta(order.id),
+            triggerBtn,
+          );
         });
       } else {
         confirmDeliveryBtn.disabled = true;

@@ -130,3 +130,72 @@ export function setListStatus(
     statusEl.removeAttribute("style");
   }
 }
+
+/**
+ * Užblokuoja konkretų mygtuką asinchroninės operacijos metu ir atstato jo būseną pabaigoje.
+ */
+export async function withButtonLoading<T>(
+  button: HTMLButtonElement | null,
+  loadingText: string | null,
+  task: () => Promise<T>,
+): Promise<T> {
+  const prevDisabled = button?.disabled ?? false;
+  const prevText = button?.textContent ?? "";
+
+  if (button) {
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    if (loadingText) {
+      button.textContent = loadingText;
+    }
+  }
+
+  try {
+    return await task();
+  } finally {
+    if (button) {
+      button.disabled = prevDisabled;
+      button.removeAttribute("aria-busy");
+      if (loadingText) {
+        button.textContent = prevText;
+      }
+    }
+  }
+}
+
+/**
+ * Užblokuoja visus pagrindinius veiksmų mygtukus, kol vyksta blockchain transakcija,
+ * kad vartotojas negalėtų išsiųsti dubliuojančių ar konfliktuojančių užklausų.
+ */
+export function lockDashboardActions(): () => void {
+  const dashboardView = document.getElementById("dashboard-view");
+  const actionButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>(
+      "#btn-withdraw, .function-btns button, .order-management button, .btn-finalize-expired, dialog button[type='submit'], .btn-confirm-buy, .btn-submit-confirm, .btn-confirm-receipt, .btn-cancel-order, .btn-refund-deadline, .btn-deactivate-listing, .btn-confirm-delivery",
+    ),
+  );
+
+  const previousStates = actionButtons.map((btn) => ({
+    btn,
+    disabled: btn.disabled,
+  }));
+
+  if (dashboardView) {
+    dashboardView.setAttribute("aria-busy", "true");
+  }
+
+  for (const btn of actionButtons) {
+    btn.disabled = true;
+  }
+
+  return () => {
+    if (dashboardView) {
+      dashboardView.removeAttribute("aria-busy");
+    }
+    for (const { btn, disabled } of previousStates) {
+      if (document.body.contains(btn)) {
+        btn.disabled = disabled;
+      }
+    }
+  };
+}

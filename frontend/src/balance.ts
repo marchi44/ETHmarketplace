@@ -4,8 +4,9 @@ import {
   currentAccount,
   getReadContract,
   executeTransaction,
+  isTransactionPending,
 } from "./wallet";
-import { formatErrorMessage, showError } from "./ui.ts";
+import { formatErrorMessage, showError } from "./ui";
 
 export async function updateWithdrawableBalance() {
   const withdrawBalanceEl = document.getElementById("withdrawable-balance");
@@ -20,7 +21,7 @@ export async function updateWithdrawableBalance() {
     const balanceWei: bigint = await contract.likuciaiAtsiemimui(currentAccount);
 
     withdrawBalanceEl.textContent = `${ethers.formatEther(balanceWei)} ETH`;
-    withdrawBtn.disabled = balanceWei === 0n;
+    withdrawBtn.disabled = isTransactionPending || balanceWei === 0n;
   } catch (err) {
     showError(
       formatErrorMessage(err, "Failed to load withdrawable balance from contract."),
@@ -81,9 +82,13 @@ export async function checkExpiredDeliveredOrders() {
 
         const totalReleaseWei = order.sumaWei + order.pristatymoKainaWei;
         btnEl.textContent = `Finalize Order #${order.id} (${ethers.formatEther(totalReleaseWei)} ETH)`;
+        btnEl.disabled = isTransactionPending;
 
         btnEl.addEventListener("click", async () => {
-          await executeTransaction((c) => c.uzbaigtiDelTermino(order.id));
+          await executeTransaction(
+            (c) => c.uzbaigtiDelTermino(order.id),
+            btnEl,
+          );
         });
 
         expiredOrdersList.appendChild(clone);
@@ -102,8 +107,10 @@ export async function checkExpiredDeliveredOrders() {
 }
 
 export function initBalanceUI() {
-  const withdrawBtn = document.getElementById("btn-withdraw");
+  const withdrawBtn = document.getElementById(
+    "btn-withdraw",
+  ) as HTMLButtonElement | null;
   withdrawBtn?.addEventListener("click", async () => {
-    await executeTransaction((c) => c.atsiimtiLesas());
+    await executeTransaction((c) => c.atsiimtiLesas(), withdrawBtn);
   });
 }

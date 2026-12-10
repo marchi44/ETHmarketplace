@@ -41,6 +41,37 @@ Pokyčiai:
 * Vienodas duomenų nuskaitymo klaidų formatavimas: balance.ts, seller.ts, buyer.ts ir courier.ts naudoja formatErrorMessage(...) bei setListStatus(..., true), todėl bet kokia RPC ar sutarties skaitymo klaida suformatuojama vienodai (be žalių techninių execution reverted: priešdėlių).
 
 * Apsauga nuo dvigubo paspaudimo jungiantis: Jungiant MetaMask (connectWallet), mygtukas #btn-connect laikinai išjungiamas (disabled = true), kol laukiama patvirtinimo.
+
+## Mygtukų blokavimas loading state
+Gemini Hydrogen (High) pasiūlymas:
+```
+Kas įgyvendinta visuose src/ moduliuose:
+
+    Globalus transakcijų blokavimas (src/wallet.ts + src/ui.ts):
+
+      *  Įvesta isTransactionPending būsena, kuri nepraleidžia antros executeTransaction(...) užklausos, kol ankstesnė dar nepatvirtinta MetaMask piniginėje ir bloke.
+
+      *  Funkcija lockDashboardActions() transakcijos metu užblokuoja visus veiksmų ir valdymo mygtukus (Post listing, Buy Item, My Listings, My Orders, My Deliveries, Confirm Orders, Withdraw Funds, Finalize Order #... ir formų pateikimo mygtukus), įrašo jų pradinę disabled būseną (pvz., kad #btn-withdraw su 0 ETH liktų neaktyvus), o finally bloke tiksliai ją atstato.
+
+      *  Aktyviam paspaustam mygtukui transakcijos metu pakeičiamas tekstas į "Processing..." ir priskiriamas atributas aria-busy="true".
+
+    Sąrašų užkrovimo blokavimas (withButtonLoading – seller.ts, buyer.ts, courier.ts):
+
+      *  Paspaudus Buy Item, My Listings, My Orders, My Deliveries ar Confirm Orders, mygtukas iškart išjungiamas (disabled = true) ir pakeičia tekstą į "Loading...", kol nuskaitomi duomenys iš sutarties – taip išvengiama dubliuojančių RPC užklausų ir kortelių dubliavimo sąraše greitai dukart paspaudus mygtuką.
+
+    Akimirksniu blokuojami kortelių ir formų mygtukai:
+
+     *   Pardavėjas (seller.ts): pateikus naujos prekės formą arba paspaudus Deactivate Listing / Confirm & Assign, mygtukas užblokuojamas dar prieš uždarant modalinį langą.
+
+     *   Pirkėjas (buyer.ts): paspaudus Buy, Confirm Receipt, Cancel Order ar Refund (Deadline Expired), visi tos užsakymo kortelės veiksmai iškart išjungiami.
+
+     *   Kurjeris (courier.ts): paspaudus Confirm Delivery, mygtukas iškart užblokuojamas.
+
+     *   Prisijungimas (wallet.ts): spaudžiant Connect MetaMask Wallet, mygtukas laikinai išjungiamas ("Connecting..."), kol laukiama MetaMask patvirtinimo.
+
+Kadangi src/style.css jau turi taisyklę button:disabled, visi užblokuoti mygtukai automatiškai nusidažo pilkai ir rodo not-allowed žymeklį be jokių papildomų pakeitimų index.html ar style.css failuose
+.
+```
 ### Paleidimo instrukcijos:
 1. **Priklausomybių diegimas:**
    ```bash

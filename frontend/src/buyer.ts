@@ -5,27 +5,31 @@ import {
   currentAccount,
   getReadContract,
   executeTransaction,
+  isTransactionPending,
 } from "./wallet";
 import {
   clearModalError,
   formatErrorMessage,
   setListStatus,
   showModalError,
-} from "./ui.ts";
+  withButtonLoading,
+} from "./ui";
 
 export function initBuyerUI() {
   // 1. Prekių pirkimas (Buy Item)
-  const buyBtn = document.getElementById("btn-buy");
+  const buyBtn = document.getElementById("btn-buy") as HTMLButtonElement | null;
   const buyDialog = document.getElementById(
     "buy-item-dialog",
   ) as HTMLDialogElement | null;
   const closeBuyDialogBtn = document.getElementById("btn-close-buy-dialog");
 
   buyBtn?.addEventListener("click", async () => {
-    if (!buyDialog) return;
+    if (!buyDialog || isTransactionPending) return;
     clearModalError(buyDialog);
     buyDialog.showModal();
-    await loadAvailableItemsForPurchase(buyDialog);
+    await withButtonLoading(buyBtn, "Loading...", () =>
+      loadAvailableItemsForPurchase(buyDialog, buyBtn),
+    );
   });
 
   closeBuyDialogBtn?.addEventListener("click", () => {
@@ -34,17 +38,21 @@ export function initBuyerUI() {
   });
 
   // 2. Pirkėjo užsakymų sąrašas (My Orders)
-  const myOrdersBtn = document.getElementById("btn-my-orders");
+  const myOrdersBtn = document.getElementById(
+    "btn-my-orders",
+  ) as HTMLButtonElement | null;
   const myOrdersDialog = document.getElementById(
     "my-orders-dialog",
   ) as HTMLDialogElement | null;
   const closeMyOrdersBtn = document.getElementById("btn-close-my-orders");
 
   myOrdersBtn?.addEventListener("click", async () => {
-    if (!myOrdersDialog) return;
+    if (!myOrdersDialog || isTransactionPending) return;
     clearModalError(myOrdersDialog);
     myOrdersDialog.showModal();
-    await loadMyOrders(myOrdersDialog);
+    await withButtonLoading(myOrdersBtn, "Loading...", () =>
+      loadMyOrders(myOrdersDialog, myOrdersBtn),
+    );
   });
 
   closeMyOrdersBtn?.addEventListener("click", () => {
@@ -53,7 +61,10 @@ export function initBuyerUI() {
   });
 }
 
-async function loadAvailableItemsForPurchase(dialog: HTMLDialogElement) {
+async function loadAvailableItemsForPurchase(
+  dialog: HTMLDialogElement,
+  triggerBtn: HTMLButtonElement | null,
+) {
   const buyItemsList = document.getElementById("buy-items-list");
   const buyItemsStatus = document.getElementById("buy-items-status");
   const buyItemTemplate = document.getElementById(
@@ -113,8 +124,10 @@ async function loadAvailableItemsForPurchase(dialog: HTMLDialogElement) {
       qtyLabelEl.textContent = `Quantity (max ${item.likutis}): `;
       qtyInputEl.id = inputId;
       qtyInputEl.max = item.likutis.toString();
+      confirmBtnEl.disabled = isTransactionPending;
 
       confirmBtnEl.addEventListener("click", async () => {
+        if (isTransactionPending) return;
         clearModalError(dialog);
 
         let qty: bigint;
@@ -135,12 +148,15 @@ async function loadAvailableItemsForPurchase(dialog: HTMLDialogElement) {
 
         const totalWei = item.kainaWei * qty + item.pristatymoKainaWei;
 
+        confirmBtnEl.disabled = true;
         dialog.close();
 
-        await executeTransaction((c) =>
-          c.sukurtiUzsakyma([{ prekesId: item.id, kiekis: qty }], {
-            value: totalWei,
-          }),
+        await executeTransaction(
+          (c) =>
+            c.sukurtiUzsakyma([{ prekesId: item.id, kiekis: qty }], {
+              value: totalWei,
+            }),
+          triggerBtn,
         );
       });
 
@@ -161,7 +177,10 @@ async function loadAvailableItemsForPurchase(dialog: HTMLDialogElement) {
   }
 }
 
-async function loadMyOrders(dialog: HTMLDialogElement) {
+async function loadMyOrders(
+  dialog: HTMLDialogElement,
+  triggerBtn: HTMLButtonElement | null,
+) {
   const myOrdersList = document.getElementById("my-orders-list");
   const myOrdersStatus = document.getElementById("my-orders-status");
   const myOrderTemplate = document.getElementById(
@@ -244,36 +263,64 @@ async function loadMyOrders(dialog: HTMLDialogElement) {
       cancelOrderBtn.disabled = true;
       refundDeadlineBtn.disabled = true;
 
-      if (statusIndex === 0) {
-        cancelOrderBtn.disabled = false;
-        cancelOrderBtn.addEventListener("click", async () => {
-          dialog.close();
-          await executeTransaction((c) => c.atsauktiUzsakyma(order.id));
-        });
+      const disableCardActions = () => {
+        confirmReceiptBtn.disabled = true;
+        cancelOrderBtn.disabled = true;
+        refundDeadlineBtn.disabled = true;
+      };
 
-        if (currentTimestamp > order.patvirtinimoDeadline) {
+      if (!isTransactionPending) {
+        if (statusIndex === 0) {
+          cancelOrderBtn.disabled = false;
+          cancelOrderBtn.addEventListener("click", async () => {
+            if (isTransactionPending) return;
+            disableCardActions();
+            dialog.close();
+            await executeTransaction(
+              (c) => c.atsauktiUzsakyma(order.id),
+              triggerBtn,
+            );
+          });
+
+          if (currentTimestamp > order.patvirtinimoDeadline) {
+            refundDeadlineBtn.disabled = false;
+            refundDeadlineBtn.addEventListener("click", async () => {
+              if (isTransactionPending) return;
+              disableCardActions();
+              dialog.close();
+              await executeTransaction(
+                (c) => c.susigrazintiDelTermino(order.id),
+                triggerBtn,
+              );
+            });
+          }
+        }
+
+        if (statusIndex === 1 && currentTimestamp > order.pristatymoDeadline) {
           refundDeadlineBtn.disabled = false;
           refundDeadlineBtn.addEventListener("click", async () => {
+            if (isTransactionPending) return;
+            disableCardActions();
             dialog.close();
-            await executeTransaction((c) => c.susigrazintiDelTermino(order.id));
+            await executeTransaction(
+              (c) => c.susigrazintiDelTermino(order.id),
+              triggerBtn,
+            );
           });
         }
-      }
 
-      if (statusIndex === 1 && currentTimestamp > order.pristatymoDeadline) {
-        refundDeadlineBtn.disabled = false;
-        refundDeadlineBtn.addEventListener("click", async () => {
-          dialog.close();
-          await executeTransaction((c) => c.susigrazintiDelTermino(order.id));
-        });
-      }
-
-      if (statusIndex === 2) {
-        confirmReceiptBtn.disabled = false;
-        confirmReceiptBtn.addEventListener("click", async () => {
-          dialog.close();
-          await executeTransaction((c) => c.patvirtintiGavima(order.id));
-        });
+        if (statusIndex === 2) {
+          confirmReceiptBtn.disabled = false;
+          confirmReceiptBtn.addEventListener("click", async () => {
+            if (isTransactionPending) return;
+            disableCardActions();
+            dialog.close();
+            await executeTransaction(
+              (c) => c.patvirtintiGavima(order.id),
+              triggerBtn,
+            );
+          });
+        }
       }
 
       myOrdersList.appendChild(clone);

@@ -1,5 +1,5 @@
-# Išmanioji sutartis v0.1
-## 1. Sprendžiama problema ir modelio išplėtimai
+# Išmanioji sutartis v0.2
+## Sprendžiama problema ir modelio išplėtimai
 
 Išmanioji sutartis `Marketplace` sprendžia pasitikėjimo problemą elektroninėje prekyboje tarp nepažįstamų asmenų (pirkėjo ir pardavėjo). Pirkėjo sumokėti `wei` laikomi sutarties balanse ir išmokami pardavėjui bei kurjeriui tik tada, kai įvykdomos visos užsakymo ir pristatymo sąlygos.
 
@@ -12,7 +12,7 @@ Išmanioji sutartis `Marketplace` sprendžia pasitikėjimo problemą elektronin�
    - jei kurjeriui pažymėjus pristatymą pirkėjas per **3 paras** (`GAVIMO_LAIKAS = 3 days`) nepatvirtina gavimo, pardavėjas arba kurjeris gali užbaigti užsakymą ir atlaisvinti lėšas (`uzbaigtiDelTermino`).
 5. **Saugus lėšų išmokėjimas (*Pull-payment*):** visi dalyviai sukauptas lėšas atsiima atskira `atsiimtiLesas()` funkcija.
 
-## 2. Dalyviai ir jų teisės
+## Dalyviai ir jų teisės
 
 Sutartyje dalyvauja trys skirtingas teises turintys aktoriai, identifikuojami pagal jų Ethereum adresus (`msg.sender`):
 
@@ -24,7 +24,7 @@ Sutartyje dalyvauja trys skirtingas teises turintys aktoriai, identifikuojami pa
 
 ---
 
-## 3. Užsakymo būsenos ir taisyklės
+## Užsakymo būsenos ir taisyklės
 
 Kiekvienas užsakymas pereina per griežtai apibrėžtas būsenas (`enum Statusas`):
 - **`Sumoketa` (0):** pradinė būsena sukūrus užsakymą ir užrakinus pirkėjo `wei` sutartyje.
@@ -35,7 +35,7 @@ Kiekvienas užsakymas pereina per griežtai apibrėžtas būsenas (`enum Statusa
 
 ---
 
-## 4. Sekų diagrama
+## Sekų diagrama
 
 ```mermaid
 %%{init: {'sequence': {'mirrorActors': false}}}%%
@@ -76,7 +76,7 @@ sequenceDiagram
 
 ---
 
-## 5. Sutarties garantijos ir modelio ribos
+## Sutarties garantijos ir modelio ribos
 
 - **Ką užtikrina sutartis:**
   - Prieigos kontrolę: kiekvieną funkciją gali iškviesti tik atitinkamą vaidmenį konkrečiame užsakyme turintis adresas.
@@ -88,13 +88,49 @@ sequenceDiagram
   - Viename užsakyme galima pirkti tik vieno pardavėjo prekes; perkant iš skirtingų pardavėjų reikia kurti atskirus užsakymus.
 
 ---
+## Testai
+Automatiniai testai buvo sukurti patikrinti kaip veikia šie aspektai:
+• sėkminga pagrindinio proceso eiga;
+• skirtingų dalyvių teisės ir svetimos paskyros bandymai atlikti neleistinus veiksmus;
+• netinkami duomeny, veiksmų tvarka ir pakartotiniai veiksmai;
+• atšaukimas ar kitas modeliui būdingas nesėkmės scenarijus;
+• lėšų ar išteklių apskaita, jei ji naudojama.
+Automatinių testų rezultatai:
+```
+    1. Sėkminga pagrindinio proceso eiga
+      ✔ Turėtų sėkmingai įvykdyti visą pirkimo-pristatymo-atsiskaitymo ciklą (405ms)
+    2. Dalyvių teisės ir neleistini svetimų paskyrų veiksmai
+      ✔ Neturėtų leisti svetimai paskyrai deaktyvuoti kito pardavėjo prekės
+      ✔ Neturėtų leisti pardavėjui pirkti iš savęs
+      ✔ Neturėtų leisti svetimam asmeniui ar pirkėjui patvirtinti užsakymo
+      ✔ Neturėtų leisti kurjeriu priskirti nulio adreso, pirkėjo ar paties pardavėjo
+      ✔ Neturėtų leisti niekam išskyrus priskirtą kurjerį pažymėti pristatymo
+      ✔ Neturėtų leisti pardavėjui ar kurjeriui patvirtinti prekės gavimo vietoj pirkėjo
+      ✔ Neturėtų leisti pašaliniam asmeniui užbaigti užsakymo dėl termino
+    3. Netinkami duomenys, veiksmų tvarka ir pakartotiniai veiksmai
+      ✔ Turėtų atmesti prekės paskelbimą su netinkamais duomenimis
+      ✔ Turėtų drausti pakartotinai deaktyvuoti jau neaktyvią prekę ir neleisti jos pirkti
+      ✔ Turėtų tikrinti krepšelio validumą, kiekį, pardavėjo sutapimą ir mokamą ETH sumą
+      ✔ Turėtų užtikrinti griežtą būsenų tvarką ir neleisti pakartotinių veiksmų
+    4. Atšaukimo ir terminų praleidimo scenarijai
+      ✔ Pirkėjas gali atšaukti nepatvirtintą užsakymą, o patvirtinto – nebe
+      ✔ Pirkėjas gali susigrąžinti lėšas, jei pardavėjas nepatvirtina užsakymo per 1 dieną
+      ✔ Pirkėjas gali susigrąžinti lėšas, jei kurjeris nepristato prekės per 7 dienas
+      ✔ Pardavėjas arba kurjeris gali užbaigti užsakymą, jei pirkėjas nepatvirtina gavimo per 3 dienas
+    5. Lėšų ir išteklių apskaita
+      ✔ Turėtų tiksliai sumažinti prekių likučius sukūrus užsakymą ir juos grąžinti atšaukus
+      ✔ Turėtų teisingai paskirstyti lėšas (didžiausias pristatymo mokestis, vidiniai likučiai ir realūs ETH balansai)
+      ✔ Turėtų grąžinti visą sumokėtą sumą (prekes + pristatymą) į pirkėjo likutį atšaukus užsakymą
 
-## 6. Projekto struktūra ir paleidimas (`v0.1`)
+```
+
+## Projekto struktūra ir paleidimas (`v0.1`)
 
 ### Pagrindiniai failai:
 - `contracts/Marketplace.sol` — pagrindinė išmanioji sutartis.
 - `ignition/modules/Marketplace.ts` — Hardhat Ignition diegimo modulis su pradinėmis prekėmis.
 - `test/Marketplace.test.ts` — automatiniai sutarties veikimo ir saugumo testai.
+- `frontend/src/main.ts` - failas, kuris sujungia html su back-endu, bei vykdo funkcijas.
 
 ### Paleidimo instrukcijos:
 1. **Priklausomybių diegimas:**
@@ -116,4 +152,8 @@ sequenceDiagram
 5. **Sutarties diegimas vietiniame tinkle (2-as terminalas):**
    ```bash
    pnpm hardhat ignition deploy ./ignition/modules/Marketplace.ts --network localhost
+   ```
+6. **Front-endo diegimas vietiniame tinkle (3-as terminalas):**
+   ```bash
+   pnpm run dev
    ```

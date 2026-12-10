@@ -299,6 +299,31 @@
           </div>
         </div>
       </template>
+
+      <!-- Paslėptas pranešimas pradelstiems užsakymams užbaigti -->
+      <div
+        id="expired-orders-banner"
+        style="
+          display: none;
+          border: 1px solid #e0a800;
+          background-color: #fff8e1;
+          padding: 10px 14px;
+          margin: 12px 0;
+          border-radius: 6px;
+        "
+      >
+        <strong>Action Required:</strong> Buyer confirmation deadline expired
+        for:
+        <div
+          id="expired-orders-list"
+          style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px"
+        ></div>
+      </div>
+
+      <!-- Šablonas vieno pradelsto užsakymo mygtukui -->
+      <template id="expired-order-btn-template">
+        <button type="button" class="btn-finalize-expired"></button>
+      </template>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

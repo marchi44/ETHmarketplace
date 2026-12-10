@@ -60,6 +60,7 @@ async function handleAccountConnected(account: string) {
   if (networkEl) networkEl.textContent = network.chainId.toString();
 
   await updateWithdrawableBalance();
+  await checkExpiredDeliveredOrders();
   // 2. Perjungiame vaizdą į funkcijų langą
   showDashboard(true);
 }
@@ -153,6 +154,7 @@ async function executeTransaction(
     if (statusEl) statusEl.textContent = "Transaction successful!";
 
     await updateWithdrawableBalance();
+    await checkExpiredDeliveredOrders();
     
     // Čia vėliau iškviesime funkciją, kuri atnaujina prekių ir užsakymų sąrašą ekrane:
     // await loadContractData();
@@ -751,6 +753,83 @@ async function loadMyDeliveries() {
   } catch (err) {
     console.error("Failed to load courier deliveries:", err);
     myDeliveriesStatus.textContent = "Error loading deliveries from contract.";
+  }
+}
+
+const expiredOrdersBanner = document.getElementById("expired-orders-banner");
+const expiredOrdersList = document.getElementById("expired-orders-list");
+const expiredOrderBtnTemplate = document.getElementById(
+  "expired-order-btn-template",
+) as HTMLTemplateElement | null;
+
+async function checkExpiredDeliveredOrders() {
+  if (
+    !provider ||
+    !currentAccount ||
+    !expiredOrdersBanner ||
+    !expiredOrdersList ||
+    !expiredOrderBtnTemplate
+  )
+    return;
+
+  expiredOrdersList.replaceChildren();
+  expiredOrdersBanner.style.display = "none";
+
+  try {
+    const contract = new ethers.Contract(
+      CONTRACT_ADDRESS,
+      contractArtifact.abi,
+      provider,
+    );
+    const nextOrderId: bigint = await contract.kitoUzsakymoId();
+    const latestBlock = await provider.getBlock("latest");
+    const currentTimestamp = BigInt(
+      latestBlock?.timestamp ?? Math.floor(Date.now() / 1000),
+    );
+
+    let hasExpiredOrders = false;
+
+    for (let id = 1n; id < nextOrderId; id++) {
+      const order = await contract.uzsakymai(id);
+      const statusIndex = Number(order.statusas);
+
+      // Tikriname tik būseną Pristatyta (2)
+      if (statusIndex !== 2) continue;
+
+      // Tikriname, ar prisijungęs vartotojas yra pardavėjas arba kurjeris
+      const isSeller =
+        order.pardavejas.toLowerCase() === currentAccount.toLowerCase();
+      const isCourier =
+        order.kurjeris.toLowerCase() === currentAccount.toLowerCase();
+      if (!isSeller && !isCourier) continue;
+
+      // Tikriname, ar gavimo terminas jau pasibaigęs
+      if (currentTimestamp > order.gavimoDeadline) {
+        hasExpiredOrders = true;
+
+        const clone = expiredOrderBtnTemplate.content.cloneNode(
+          true,
+        ) as DocumentFragment;
+        const btnEl = clone.querySelector(
+          ".btn-finalize-expired",
+        ) as HTMLButtonElement;
+
+        const totalReleaseWei = order.sumaWei + order.pristatymoKainaWei;
+        btnEl.textContent = `Finalize Order #${order.id} (${ethers.formatEther(totalReleaseWei)} ETH)`;
+
+        btnEl.addEventListener("click", async () => {
+          await executeTransaction((c) => c.uzbaigtiDelTermino(order.id));
+        });
+
+        expiredOrdersList.appendChild(clone);
+      }
+    }
+
+    if (hasExpiredOrders) {
+      expiredOrdersBanner.style.display = "block";
+    }
+  } catch (err) {
+    console.error("Failed to check expired delivered orders:", err);
   }
 }
 

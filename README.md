@@ -88,6 +88,29 @@ sequenceDiagram
   - Viename užsakyme galima pirkti tik vieno pardavėjo prekes; perkant iš skirtingų pardavėjų reikia kurti atskirus užsakymus.
 
 ---
+## Projekto karkasas
+### Naudotos technologijos
+* Node.js + pnpm (Projekto vykdymo aplinka ir paketų valdymas)
+* Solidity (Išmaniosios sutarties kompiliavimas)
+* Hardhat (Vietinio Ethereum mazgo paleidimas, kompiliavimas ir testavimas)
+* Ethers.js (Sutarties sąsaja su pingine)
+* Vite + TypeScript (Interneto sąsajos kūrimas ir paleidimas)
+* Chai + Mocha (Automatiniai sutarties testai)
+
+### Kaip interneto sąsaja gauna sutarties adresą ir ABI
+1. Sutarties adresas (Contract Adress):
+Importuojamas tiesiogiai iš Hardhat Ignition sugeneruoto diegimo žurnalo
+```
+import deployedAddresses from "../../ignition/deployments/chain-31337/deployed_addresses.json";
+
+const CONTRACT_ADDRESS = deployedAddresses["MarketplaceModule#Marketplace"];
+```
+2. Sutarties ABI (Application Binary Interface):
+Importuojamas iš Hardhat sukompiliuoto artefakto JSON failo
+```
+import contractArtifact from "../../artifacts/contracts/marketplace.sol/Marketplace.json";
+```
+---
 ## Testai
 Automatiniai testai buvo sukurti patikrinti kaip veikia šie aspektai:
 • sėkminga pagrindinio proceso eiga;

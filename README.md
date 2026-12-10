@@ -72,7 +72,7 @@ sequenceDiagram
 1. Pardavėjas paskelbia prekes kataloge, o pirkėjas sukuria užsakymą pateikdamas `prekiuKiekis[]` krepšelį ir tikslią `wei` sumą.
 2. Jei pardavėjas dar nepatvirtino užsakymo arba praleido 1 paros patvirtinimo terminą (arba kurjeris praleido 7 parų pristatymo terminą), pirkėjas atšaukia užsakymą ir atsiima sumokėtus pinigus.
 3. Sėkmingu atveju pardavėjas patvirtina užsakymą bei priskiria kurjerį, o kurjeris pažymi siuntos įteikimą.
-4. Pirkėjui patvirtinus gavimą — arba praėjus 3 parų gavimo patvirtinimo terminui, kai užsakymą užbaigia pardavėjas arba kurjeris — sutartis paskirsto lėšas pardavėjui ir kurjeriui, kurie jas atsiima funkcija `atsiimtiLesas()`.
+4. Pirkėjui patvirtinus gavimą - arba praėjus 3 parų gavimo patvirtinimo terminui, kai užsakymą užbaigia pardavėjas arba kurjeris — sutartis paskirsto lėšas pardavėjui ir kurjeriui, kurie jas atsiima funkcija `atsiimtiLesas()`.
 
 ---
 
@@ -127,9 +127,9 @@ Automatinių testų rezultatai:
 ## Projekto struktūra ir paleidimas (`v0.1`)
 
 ### Pagrindiniai failai:
-- `contracts/Marketplace.sol` — pagrindinė išmanioji sutartis.
-- `ignition/modules/Marketplace.ts` — Hardhat Ignition diegimo modulis su pradinėmis prekėmis.
-- `test/Marketplace.test.ts` — automatiniai sutarties veikimo ir saugumo testai.
+- `contracts/Marketplace.sol` - pagrindinė išmanioji sutartis.
+- `ignition/modules/Marketplace.ts` - Hardhat Ignition diegimo modulis su pradinėmis prekėmis.
+- `test/Marketplace.test.ts` - automatiniai sutarties veikimo ir saugumo testai.
 - `frontend/src/main.ts` - failas, kuris sujungia html su back-endu, bei vykdo funkcijas.
 
 ### Paleidimo instrukcijos:

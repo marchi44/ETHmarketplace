@@ -6,6 +6,12 @@ import {
   getReadContract,
   executeTransaction,
 } from "./wallet";
+import {
+  clearModalError,
+  formatErrorMessage,
+  setListStatus,
+  showModalError,
+} from "./ui.ts";
 
 export function initBuyerUI() {
   // 1. Prekių pirkimas (Buy Item)
@@ -17,11 +23,15 @@ export function initBuyerUI() {
 
   buyBtn?.addEventListener("click", async () => {
     if (!buyDialog) return;
+    clearModalError(buyDialog);
     buyDialog.showModal();
     await loadAvailableItemsForPurchase(buyDialog);
   });
 
-  closeBuyDialogBtn?.addEventListener("click", () => buyDialog?.close());
+  closeBuyDialogBtn?.addEventListener("click", () => {
+    clearModalError(buyDialog);
+    buyDialog?.close();
+  });
 
   // 2. Pirkėjo užsakymų sąrašas (My Orders)
   const myOrdersBtn = document.getElementById("btn-my-orders");
@@ -32,11 +42,15 @@ export function initBuyerUI() {
 
   myOrdersBtn?.addEventListener("click", async () => {
     if (!myOrdersDialog) return;
+    clearModalError(myOrdersDialog);
     myOrdersDialog.showModal();
     await loadMyOrders(myOrdersDialog);
   });
 
-  closeMyOrdersBtn?.addEventListener("click", () => myOrdersDialog?.close());
+  closeMyOrdersBtn?.addEventListener("click", () => {
+    clearModalError(myOrdersDialog);
+    myOrdersDialog?.close();
+  });
 }
 
 async function loadAvailableItemsForPurchase(dialog: HTMLDialogElement) {
@@ -57,7 +71,7 @@ async function loadAvailableItemsForPurchase(dialog: HTMLDialogElement) {
   }
 
   buyItemsList.replaceChildren();
-  buyItemsStatus.textContent = "Loading available items...";
+  setListStatus(buyItemsStatus, "Loading available items...");
 
   try {
     const contract = getReadContract();
@@ -101,10 +115,21 @@ async function loadAvailableItemsForPurchase(dialog: HTMLDialogElement) {
       qtyInputEl.max = item.likutis.toString();
 
       confirmBtnEl.addEventListener("click", async () => {
-        const qty = BigInt(qtyInputEl.value || "0");
+        clearModalError(dialog);
+
+        let qty: bigint;
+        try {
+          qty = BigInt(qtyInputEl.value || "0");
+        } catch {
+          showModalError(dialog, "Please enter a valid whole number for quantity.");
+          return;
+        }
 
         if (qty <= 0n || qty > item.likutis) {
-          alert(`Please enter a valid quantity between 1 and ${item.likutis}.`);
+          showModalError(
+            dialog,
+            `Please enter a valid quantity between 1 and ${item.likutis}.`,
+          );
           return;
         }
 
@@ -122,12 +147,17 @@ async function loadAvailableItemsForPurchase(dialog: HTMLDialogElement) {
       buyItemsList.appendChild(clone);
     }
 
-    buyItemsStatus.textContent = hasItems
-      ? ""
-      : "No items available from other sellers right now.";
+    setListStatus(
+      buyItemsStatus,
+      hasItems ? "" : "No items available from other sellers right now.",
+    );
   } catch (err) {
     console.error("Failed to load available items:", err);
-    buyItemsStatus.textContent = "Error loading items from contract.";
+    setListStatus(
+      buyItemsStatus,
+      formatErrorMessage(err, "Error loading items from contract."),
+      true,
+    );
   }
 }
 
@@ -149,7 +179,7 @@ async function loadMyOrders(dialog: HTMLDialogElement) {
   }
 
   myOrdersList.replaceChildren();
-  myOrdersStatus.textContent = "Loading your orders...";
+  setListStatus(myOrdersStatus, "Loading your orders...");
 
   try {
     const contract = getReadContract();
@@ -249,11 +279,16 @@ async function loadMyOrders(dialog: HTMLDialogElement) {
       myOrdersList.appendChild(clone);
     }
 
-    myOrdersStatus.textContent = foundOrders
-      ? ""
-      : "You haven't placed any orders yet.";
+    setListStatus(
+      myOrdersStatus,
+      foundOrders ? "" : "You haven't placed any orders yet.",
+    );
   } catch (err) {
     console.error("Failed to load buyer orders:", err);
-    myOrdersStatus.textContent = "Error loading your orders from contract.";
+    setListStatus(
+      myOrdersStatus,
+      formatErrorMessage(err, "Error loading your orders from contract."),
+      true,
+    );
   }
 }

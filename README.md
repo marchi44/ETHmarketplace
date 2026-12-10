@@ -25,6 +25,22 @@ src/
 └── main.ts       # Pagrindinis įėjimo taškas, sujungiantis visus modulius
 ```
 
+## Klaidų rodymo suvienodinimas
+Prompt
+```
+Naudok naują src folderio struktūrą, suvienodink, kad klaidos būtų rodomos vienodai (pačioje interneto sąsajoje)
+```
+Pokyčiai:
+* Pridėtas ui.ts failas, kuriame centralizuoti ir suvienodinti klaidų rodymai
+* Visi alert(...) pakeisti vidiniais pranešimais: Netinkamo tinklo (Chain ID), neįdiegto MetaMask, klaidingo kurjerio adreso ar netinkamo prekės kiekio klaidos rodomos vienodu raudonu bloku tiesiai sąsajoje.
+
+* Klaidos prisijungimo ekrane (#login-view): Jei vartotojas dar neprisijungęs arba pasirinko netinkamą tinklą (kai #dashboard-view paslėptas), showError(...) automatiškai parodo klaidos pranešimą pačiame #login-view lange.
+
+* Klaidos modaliniuose languose (<dialog>): Validacijos klaidos (pvz., seller.ts tikrinant kurjerio adresą ar buyer.ts tikrinant perkamą kiekį) atvaizduojamos per showModalError(dialog, ...) tiesiai atidaryto modalinio lango viršuje, o atidarius ar uždarius langą – išvalomos (clearModalError).
+
+* Vienodas duomenų nuskaitymo klaidų formatavimas: balance.ts, seller.ts, buyer.ts ir courier.ts naudoja formatErrorMessage(...) bei setListStatus(..., true), todėl bet kokia RPC ar sutarties skaitymo klaida suformatuojama vienodai (be žalių techninių execution reverted: priešdėlių).
+
+* Apsauga nuo dvigubo paspaudimo jungiantis: Jungiant MetaMask (connectWallet), mygtukas #btn-connect laikinai išjungiamas (disabled = true), kol laukiama patvirtinimo.
 ### Paleidimo instrukcijos:
 1. **Priklausomybių diegimas:**
    ```bash

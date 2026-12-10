@@ -5,6 +5,7 @@ import {
   getReadContract,
   executeTransaction,
 } from "./wallet";
+import { formatErrorMessage, showError } from "./ui.ts";
 
 export async function updateWithdrawableBalance() {
   const withdrawBalanceEl = document.getElementById("withdrawable-balance");
@@ -21,6 +22,9 @@ export async function updateWithdrawableBalance() {
     withdrawBalanceEl.textContent = `${ethers.formatEther(balanceWei)} ETH`;
     withdrawBtn.disabled = balanceWei === 0n;
   } catch (err) {
+    showError(
+      formatErrorMessage(err, "Failed to load withdrawable balance from contract."),
+    );
     console.error("Failed to fetch withdrawable balance:", err);
   }
 }
@@ -90,6 +94,9 @@ export async function checkExpiredDeliveredOrders() {
       expiredOrdersBanner.style.display = "block";
     }
   } catch (err) {
+    showError(
+      formatErrorMessage(err, "Failed to check expired delivered orders."),
+    );
     console.error("Failed to check expired delivered orders:", err);
   }
 }

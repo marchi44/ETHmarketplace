@@ -1,5 +1,11 @@
 import { ethers } from "ethers";
 import { CONTRACT_ADDRESS, CONTRACT_ABI, HARDHAT_CHAIN_ID } from "./config";
+import {
+  clearMessages,
+  formatErrorMessage,
+  showError,
+  showStatus,
+} from "./ui";
 
 export let provider: ethers.BrowserProvider | null = null;
 export let signer: ethers.Signer | null = null;
@@ -14,7 +20,7 @@ export function setStateRefreshCallback(cb: RefreshCallback) {
 
 export function getReadContract(): ethers.Contract {
   if (!provider) {
-    throw new Error("Provider is not initialized.");
+    throw new Error("Wallet provider is not initialized.");
   }
   return new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, provider);
 }
@@ -30,51 +36,78 @@ export function showDashboard(show: boolean) {
 }
 
 export async function handleAccountConnected(account: string) {
-  currentAccount = account;
-  provider = new ethers.BrowserProvider(window.ethereum);
-  signer = await provider.getSigner();
+  try {
+    currentAccount = account;
+    provider = new ethers.BrowserProvider(window.ethereum);
+    signer = await provider.getSigner();
 
-  const network = await provider.getNetwork();
-  if (network.chainId !== HARDHAT_CHAIN_ID) {
-    alert(
-      `Netinkamas tinklas! Pasirinkite Hardhat Localhost (Chain ID: ${HARDHAT_CHAIN_ID})`,
-    );
+    const network = await provider.getNetwork();
+    if (network.chainId !== HARDHAT_CHAIN_ID) {
+      showDashboard(false);
+      showError(
+        `Wrong network selected. Please switch MetaMask to Hardhat Localhost (Chain ID: ${HARDHAT_CHAIN_ID}).`,
+      );
+      return;
+    }
+
+    clearMessages();
+
+    const addressEl = document.getElementById("user-address");
+    const networkEl = document.getElementById("network-id");
+    if (addressEl) addressEl.textContent = currentAccount;
+    if (networkEl) networkEl.textContent = network.chainId.toString();
+
+    if (onStateRefresh) {
+      await onStateRefresh();
+    }
+
+    showDashboard(true);
+  } catch (err) {
     showDashboard(false);
-    return;
+    showError(formatErrorMessage(err, "Failed to initialize wallet connection."));
+    console.error("Account connection error:", err);
   }
-
-  const addressEl = document.getElementById("user-address");
-  const networkEl = document.getElementById("network-id");
-  if (addressEl) addressEl.textContent = currentAccount;
-  if (networkEl) networkEl.textContent = network.chainId.toString();
-
-  if (onStateRefresh) {
-    await onStateRefresh();
-  }
-
-  showDashboard(true);
 }
 
 export async function connectWallet() {
   if (!window.ethereum) {
-    alert("Prašome įsidiegti MetaMask!");
+    showError("MetaMask is not installed. Please install the MetaMask extension.");
     return;
   }
+
+  const connectBtn = document.getElementById(
+    "btn-connect",
+  ) as HTMLButtonElement | null;
+
   try {
+    if (connectBtn) connectBtn.disabled = true;
+    clearMessages();
+
     const accounts = await window.ethereum.request({
       method: "eth_requestAccounts",
     });
-    await handleAccountConnected(accounts[0]);
-  } catch (err: any) {
-    console.error("Prisijungimas atšauktas arba įvyko klaida:", err);
+
+    if (accounts && accounts.length > 0) {
+      await handleAccountConnected(accounts[0]);
+    }
+  } catch (err) {
+    showError(formatErrorMessage(err, "Failed to connect MetaMask wallet."));
+    console.error("Wallet connection failed:", err);
+  } finally {
+    if (connectBtn) connectBtn.disabled = false;
   }
 }
 
 export async function checkIfAlreadyConnected() {
   if (!window.ethereum) return;
-  const accounts = await window.ethereum.request({ method: "eth_accounts" });
-  if (accounts.length > 0) {
-    await handleAccountConnected(accounts[0]);
+  try {
+    const accounts = await window.ethereum.request({ method: "eth_accounts" });
+    if (accounts.length > 0) {
+      await handleAccountConnected(accounts[0]);
+    }
+  } catch (err) {
+    showError(formatErrorMessage(err, "Failed to check existing wallet session."));
+    console.error("Auto-connect error:", err);
   }
 }
 
@@ -89,8 +122,10 @@ export function initWalletListeners() {
         handleAccountConnected(accounts[0]);
       } else {
         currentAccount = null;
+        provider = null;
+        signer = null;
         showDashboard(false);
-        console.log("Atsijungta nuo MetaMask");
+        showError("Wallet disconnected. Connect MetaMask to continue.");
       }
     });
 
@@ -106,17 +141,11 @@ export async function executeTransaction(
   ) => Promise<ethers.ContractTransactionResponse>,
 ) {
   if (!signer) {
-    alert("Pirmiausia prisijunkite per MetaMask!");
+    showError("Please connect your MetaMask wallet first.");
     return;
   }
 
-  const statusEl = document.getElementById("tx-status");
-  const errorEl = document.getElementById("action-error");
-
-  if (errorEl) errorEl.textContent = "";
-  if (statusEl) {
-    statusEl.textContent = "Patvirtinkite transakciją MetaMask piniginėje...";
-  }
+  showStatus("Please confirm the transaction in your MetaMask wallet...");
 
   try {
     const contract = new ethers.Contract(
@@ -127,29 +156,18 @@ export async function executeTransaction(
 
     const tx = await actionFn(contract);
 
-    if (statusEl) {
-      statusEl.textContent =
-        "Transaction submitted. Awaiting confirmation on the blockchain...";
-    }
+    showStatus(
+      "Transaction submitted. Awaiting confirmation on the blockchain...",
+    );
     await tx.wait();
 
-    if (statusEl) statusEl.textContent = "Transaction successful!";
+    showStatus("Transaction successful!");
 
     if (onStateRefresh) {
       await onStateRefresh();
     }
-  } catch (err: any) {
-    if (statusEl) statusEl.textContent = "";
-
-    if (err.code === 4001 || err.code === "ACTION_REJECTED") {
-      if (errorEl) {
-        errorEl.textContent = "Transaction cancelled in MetaMask wallet.";
-      }
-    } else {
-      const reason =
-        err.reason || err.shortMessage || "Contract rejected the transaction.";
-      if (errorEl) errorEl.textContent = `Error: ${reason}`;
-    }
+  } catch (err) {
+    showError(formatErrorMessage(err, "Contract rejected the transaction."));
     console.error("Transaction error:", err);
   }
 }

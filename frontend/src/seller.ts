@@ -6,6 +6,12 @@ import {
   getReadContract,
   executeTransaction,
 } from "./wallet";
+import {
+  clearModalError,
+  formatErrorMessage,
+  setListStatus,
+  showModalError,
+} from "./ui.ts";
 
 export function initSellerUI() {
   // 1. Naujos prekės sukūrimas
@@ -18,13 +24,23 @@ export function initSellerUI() {
     "listing-form",
   ) as HTMLFormElement | null;
 
-  openModalBtn?.addEventListener("click", () => listingModal?.showModal());
-  closeModalBtn?.addEventListener("click", () => listingModal?.close());
+  openModalBtn?.addEventListener("click", () => {
+    clearModalError(listingModal);
+    listingModal?.showModal();
+  });
+
+  closeModalBtn?.addEventListener("click", () => {
+    clearModalError(listingModal);
+    listingModal?.close();
+  });
 
   listingForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    clearModalError(listingModal);
 
-    const name = (document.getElementById("item-name") as HTMLInputElement).value;
+    const name = (
+      document.getElementById("item-name") as HTMLInputElement
+    ).value.trim();
     const priceEth = (document.getElementById("item-price") as HTMLInputElement)
       .value;
     const deliveryEth = (
@@ -34,15 +50,39 @@ export function initSellerUI() {
       document.getElementById("inventory-count") as HTMLInputElement
     ).value;
 
+    if (!name) {
+      showModalError(listingModal, "Item name cannot be empty.");
+      return;
+    }
+
+    let priceWei: bigint;
+    let deliveryWei: bigint;
+    let stockCount: bigint;
+
+    try {
+      priceWei = ethers.parseEther(priceEth);
+      deliveryWei = ethers.parseEther(deliveryEth);
+      stockCount = BigInt(count);
+
+      if (priceWei <= 0n || deliveryWei <= 0n || stockCount <= 0n) {
+        showModalError(
+          listingModal,
+          "Price, delivery fee, and stock count must all be greater than 0.",
+        );
+        return;
+      }
+    } catch {
+      showModalError(
+        listingModal,
+        "Please enter valid numeric values for price, delivery, and stock.",
+      );
+      return;
+    }
+
     listingModal?.close();
 
     await executeTransaction((contract) =>
-      contract.paskelbtiPreke(
-        name,
-        ethers.parseEther(priceEth),
-        ethers.parseEther(deliveryEth),
-        BigInt(count),
-      ),
+      contract.paskelbtiPreke(name, priceWei, deliveryWei, stockCount),
     );
 
     listingForm.reset();
@@ -57,11 +97,15 @@ export function initSellerUI() {
 
   myListingsBtn?.addEventListener("click", async () => {
     if (!myListingsDialog) return;
+    clearModalError(myListingsDialog);
     myListingsDialog.showModal();
     await loadMyListings(myListingsDialog);
   });
 
-  closeMyListingsBtn?.addEventListener("click", () => myListingsDialog?.close());
+  closeMyListingsBtn?.addEventListener("click", () => {
+    clearModalError(myListingsDialog);
+    myListingsDialog?.close();
+  });
 
   // 3. Gautų užsakymų tvirtinimas (Confirm Orders)
   const confirmOrdersBtn = document.getElementById("btn-confirm-orders");
@@ -74,13 +118,15 @@ export function initSellerUI() {
 
   confirmOrdersBtn?.addEventListener("click", async () => {
     if (!confirmOrdersDialog) return;
+    clearModalError(confirmOrdersDialog);
     confirmOrdersDialog.showModal();
     await loadSellerOrdersToConfirm(confirmOrdersDialog);
   });
 
-  closeConfirmOrdersBtn?.addEventListener("click", () =>
-    confirmOrdersDialog?.close(),
-  );
+  closeConfirmOrdersBtn?.addEventListener("click", () => {
+    clearModalError(confirmOrdersDialog);
+    confirmOrdersDialog?.close();
+  });
 }
 
 async function loadMyListings(dialog: HTMLDialogElement) {
@@ -101,7 +147,7 @@ async function loadMyListings(dialog: HTMLDialogElement) {
   }
 
   myListingsList.replaceChildren();
-  myListingsStatus.textContent = "Loading your listings...";
+  setListStatus(myListingsStatus, "Loading your listings...");
 
   try {
     const contract = getReadContract();
@@ -150,12 +196,17 @@ async function loadMyListings(dialog: HTMLDialogElement) {
       myListingsList.appendChild(clone);
     }
 
-    myListingsStatus.textContent = foundListings
-      ? ""
-      : "You haven't posted any listings yet.";
+    setListStatus(
+      myListingsStatus,
+      foundListings ? "" : "You haven't posted any listings yet.",
+    );
   } catch (err) {
     console.error("Failed to load seller listings:", err);
-    myListingsStatus.textContent = "Error loading your listings from contract.";
+    setListStatus(
+      myListingsStatus,
+      formatErrorMessage(err, "Error loading your listings from contract."),
+      true,
+    );
   }
 }
 
@@ -177,7 +228,7 @@ async function loadSellerOrdersToConfirm(dialog: HTMLDialogElement) {
   }
 
   confirmOrdersList.replaceChildren();
-  confirmOrdersStatus.textContent = "Loading your incoming orders...";
+  setListStatus(confirmOrdersStatus, "Loading your incoming orders...");
 
   try {
     const contract = getReadContract();
@@ -230,17 +281,24 @@ async function loadSellerOrdersToConfirm(dialog: HTMLDialogElement) {
       buyerEl.textContent = `Buyer: ${order.pirkejas}`;
 
       submitBtnEl.addEventListener("click", async () => {
+        clearModalError(dialog);
         const courierAddress = courierInputEl.value.trim();
 
         if (!ethers.isAddress(courierAddress)) {
-          alert("Please enter a valid Ethereum address (0x...).");
+          showModalError(
+            dialog,
+            "Please enter a valid Ethereum address (0x...) for the courier.",
+          );
           return;
         }
         if (
           courierAddress.toLowerCase() === currentAccount!.toLowerCase() ||
           courierAddress.toLowerCase() === order.pirkejas.toLowerCase()
         ) {
-          alert("Courier cannot be the buyer or the seller.");
+          showModalError(
+            dialog,
+            "Courier address cannot be the buyer or the seller.",
+          );
           return;
         }
 
@@ -254,11 +312,16 @@ async function loadSellerOrdersToConfirm(dialog: HTMLDialogElement) {
       confirmOrdersList.appendChild(clone);
     }
 
-    confirmOrdersStatus.textContent = foundOrders
-      ? ""
-      : "You have no incoming orders.";
+    setListStatus(
+      confirmOrdersStatus,
+      foundOrders ? "" : "You have no incoming orders.",
+    );
   } catch (err) {
     console.error("Failed to load seller orders:", err);
-    confirmOrdersStatus.textContent = "Error loading orders from contract.";
+    setListStatus(
+      confirmOrdersStatus,
+      formatErrorMessage(err, "Error loading orders from contract."),
+      true,
+    );
   }
 }

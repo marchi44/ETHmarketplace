@@ -6,6 +6,11 @@ import {
   getReadContract,
   executeTransaction,
 } from "./wallet";
+import {
+  clearModalError,
+  formatErrorMessage,
+  setListStatus,
+} from "./ui.ts";
 
 export function initCourierUI() {
   const myDeliveriesBtn = document.getElementById("btn-my-deliveries");
@@ -18,13 +23,15 @@ export function initCourierUI() {
 
   myDeliveriesBtn?.addEventListener("click", async () => {
     if (!myDeliveriesDialog) return;
+    clearModalError(myDeliveriesDialog);
     myDeliveriesDialog.showModal();
     await loadMyDeliveries(myDeliveriesDialog);
   });
 
-  closeMyDeliveriesBtn?.addEventListener("click", () =>
-    myDeliveriesDialog?.close(),
-  );
+  closeMyDeliveriesBtn?.addEventListener("click", () => {
+    clearModalError(myDeliveriesDialog);
+    myDeliveriesDialog?.close();
+  });
 }
 
 async function loadMyDeliveries(dialog: HTMLDialogElement) {
@@ -45,7 +52,7 @@ async function loadMyDeliveries(dialog: HTMLDialogElement) {
   }
 
   myDeliveriesList.replaceChildren();
-  myDeliveriesStatus.textContent = "Loading your assigned deliveries...";
+  setListStatus(myDeliveriesStatus, "Loading your assigned deliveries...");
 
   try {
     const contract = getReadContract();
@@ -103,11 +110,18 @@ async function loadMyDeliveries(dialog: HTMLDialogElement) {
       myDeliveriesList.appendChild(clone);
     }
 
-    myDeliveriesStatus.textContent = foundDeliveries
-      ? ""
-      : "You have no deliveries assigned to your address.";
+    setListStatus(
+      myDeliveriesStatus,
+      foundDeliveries
+        ? ""
+        : "You have no deliveries assigned to your address.",
+    );
   } catch (err) {
     console.error("Failed to load courier deliveries:", err);
-    myDeliveriesStatus.textContent = "Error loading deliveries from contract.";
+    setListStatus(
+      myDeliveriesStatus,
+      formatErrorMessage(err, "Error loading deliveries from contract."),
+      true,
+    );
   }
 }

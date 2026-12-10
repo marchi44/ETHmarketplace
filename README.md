@@ -9,7 +9,7 @@ Paspaudus `Connect` mygtuką, iššoka MetaMask plėtinio pop-up: <br>
 ---
 ### Pagrindinis puslapis
 Kai naudotojas prisijungia, jis gali pasiekti pagrindinį puslapį, iš kurio vykdo visas užduotis: <br>
-![main-page](image-2.png)
+![alt text](image-9.png)
 * Paspaudus `Post listing` mygtuką, gaunamas šis pop-up langas, kuriame pardavėjas gali įrašyti prekės informaciją: <br>
 ![post-listing](image-3.png)
 * Paspaudus `Buy` mygtuką, pirkėjas gali matyti visas (išskyrus savo pačio) prekes, kurias galima įsigyti: <br>
